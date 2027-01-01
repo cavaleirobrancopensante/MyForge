@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+<body><script type="module">
+const lazy = new URLSearchParams(location.search).get('lazy') || 'false';
+await cheerpjInit({ version: 17, status: 'none', javaProperties: ['java.awt.headless=true', 'forge.web.noBrowser=true', 'forge.assets=/files/forge/'] });
+document.title = 'ready';
+const code = await cheerpjRunMain('forge.web.browser.BrowserProbe', '/app/forge-web.jar', '/app/data.zip', '/files/forge', lazy);
+console.log('PROBE exit ' + code);
+</script>
