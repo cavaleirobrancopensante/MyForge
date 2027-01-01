@@ -1,0 +1,20 @@
+{
+  "name": "Play MyForge",
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "MyForge (play here)", "onAutoForward": "openBrowser" },
+    "36743": { "label": "Forge (internal)", "onAutoForward": "ignore" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postAttachCommand": "bash play/start.sh",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "java.import.maven.enabled": false,
+        "workbench.startupEditor": "none",
+        "git.autofetch": false
+      }
+    }
+  }
+}
