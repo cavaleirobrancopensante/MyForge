@@ -18,7 +18,7 @@ Sign in to GitHub, then press the green button. The game opens in a new tab. Use
 
 **[Download MyForge.apk](https://github.com/cavaleirobrancopensante/MyForge/releases/download/android-latest/MyForge.apk)** and open it on your phone. This version has Adventure mode.
 
-- It needs Android 8 or newer. On the first start it downloads the game files, so use wifi.
+- It needs Android 8 or newer. On the first start it downloads about 190 MB of game files, so use wifi and keep the app open until it is done.
 - It installs beside the official Forge as its own app, called MyForge, with its own saves.
 - It offers new versions by itself when it starts.
 

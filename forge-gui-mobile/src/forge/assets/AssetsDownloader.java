@@ -55,7 +55,7 @@ public class AssetsDownloader {
             }
         }
 
-        final String packageSize = GuiBase.isAndroid() ? "160MB" : "270MB";
+        final String packageSize = GuiBase.isAndroid() ? "190MB" : "270MB";
         final String apkSize = "30MB";
 
         final boolean isSnapshots = versionString.contains("SNAPSHOT");
@@ -237,7 +237,9 @@ public class AssetsDownloader {
                 new HttpSource(assetBaseURL, Proxy.NO_PROXY), path -> path.startsWith("res/"));
         final IncrementalUpdater.Progress progress = splashProgress();
         IncrementalUpdater.Plan plan = null;
-        if (connectedToInternet) {
+        //a first install needs every file, and one archive is far quicker than tens of thousands of files one by one
+        final boolean firstInstall = !advBG.exists() && !updater.wasInterrupted();
+        if (connectedToInternet && !firstInstall) {
             try {
                 //the desktop clients share this manifest
                 plan = updater.plan(updater.fetchManifest().only(e -> !ReleaseModules.CLIENTS_ARCHIVE.equals(e.archive())),
