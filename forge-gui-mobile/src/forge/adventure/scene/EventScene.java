@@ -509,23 +509,17 @@ public class EventScene extends MenuScene implements IAfterMatch {
     }
 
     private void reroll() {
-        AdventureEventData rerolled = null;
-        //A realm with few event sets can still offer the same event after these tries.
-        for (int attempt = 0; attempt < 5; attempt++) {
-            AdventureEventData candidate = AdventureEventController.instance().createEvent(Current.world().getRandom().nextLong());
-            if (candidate == null)
-                continue;
-            rerolled = candidate;
-            if (candidate.format != currentEvent.format || !candidate.cardBlockName.equals(currentEvent.cardBlockName))
-                break;
-        }
+        //Unlike this event and the inn's others. A realm with few event sets can have nothing else to offer, and then no shards are taken.
+        AdventureEventController controller = AdventureEventController.instance();
+        AdventureEventData rerolled = controller.createEvent(Current.world().getRandom().nextLong(),
+                controller.getEvents(currentEvent.sourceID, currentEvent.eventOrigin));
         if (rerolled == null)
             return;
 
         Current.player().takeShards(Config.instance().getConfigData().eventRerollPrice);
         SoundSystem.instance.play(SoundEffectType.Shuffle, false);
         Current.player().removeEvent(currentEvent);
-        AdventureEventController.instance().initializeEvent(rerolled, currentEvent.sourceID, currentEvent.eventOrigin, changes);
+        controller.initializeEvent(rerolled, currentEvent.sourceID, currentEvent.eventOrigin, currentEvent.slot, changes);
         Forge.switchScene(EventScene.instance(lastGameScene, rerolled, changes));
     }
 

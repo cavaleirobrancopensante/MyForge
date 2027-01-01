@@ -14,6 +14,10 @@ Sign in to GitHub, then press the green button. The game opens in a new tab. Use
 - **My saves**, in the game's menu, downloads a copy of your decks and progress, or restores one.
 - It runs on your own GitHub account's free Codespaces hours. Stop it at [github.com/codespaces](https://github.com/codespaces) when you finish, to save hours.
 
+## What we changed
+
+Every change to the game is listed in the [change log](CHANGELOG.md).
+
 ## Updating from Forge
 
 To bring in the newest Forge changes:

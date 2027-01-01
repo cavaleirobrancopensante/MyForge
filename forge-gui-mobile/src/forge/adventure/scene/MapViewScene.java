@@ -932,6 +932,7 @@ public class MapViewScene extends UIScene {
         setOverlayButtonStates(1);
         List<PointOfInterest> allPois = Current.world().getActivePointsOfInterest();
         for (PointOfInterest poi : allPois) {
+            float above = 0; //a town with several events lists them one above the other
             for (AdventureEventData data : AdventurePlayer.current().getEvents()) {
                 if (data.sourceID.equals(poi.getID())) {
                     StringBuilder sb = new StringBuilder();
@@ -945,7 +946,8 @@ public class MapViewScene extends UIScene {
                     TypingLabel label = Controls.newTypingLabel(sb.toString());
                     table.addActor(label);
                     details.add(label);
-                    label.setPosition(img.getScaleX()*(getMapX(poi.getPosition().x) - label.getWidth() / 2) + img.getX(), img.getScaleY()*(getMapY(poi.getPosition().y) - label.getHeight() / 2) + img.getY());
+                    label.setPosition(img.getScaleX()*(getMapX(poi.getPosition().x) - label.getWidth() / 2) + img.getX(), img.getScaleY()*(getMapY(poi.getPosition().y) - label.getHeight() / 2) + img.getY() + above);
+                    above += label.getHeight();
                     label.skipToTheEnd();
                 }
             }

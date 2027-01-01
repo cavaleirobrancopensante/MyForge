@@ -17,6 +17,8 @@ import forge.util.Aggregates;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public class AdventureEventController implements Serializable {
     public void finalizeEvent(AdventureEventData completedEvent) {
@@ -87,71 +89,139 @@ public class AdventureEventController implements Serializable {
         object = null;
     }
 
-    /**
-     * Cheap check (no generation) for whether {@link #createEvent(String)} would currently return nothing for this
-     * point because its next event isn't available yet.
-     */
-    public boolean isEventOnCooldown(String pointID) {
-        return nextEventDate.containsKey(pointID) && nextEventDate.get(pointID) >= LocalDate.now().toEpochDay();
-    }
-
-    public AdventureEventData createEvent(String pointID) {
-        if (isEventOnCooldown(pointID)) {
-            // No event currently available here
-            return null;
+    /** A kind of event an inn could offer, before the slow part of building it. */
+    private record Offer(EventFormat format, CardBlock block) {
+        private static Offer of(AdventureEventData event) {
+            return new Offer(event.format, event.getCardBlock());
         }
-        return createEvent(getEventSeed(pointID));
+
+        /** The set an offer is about. A set's Jumpstart block holds no sets of its own, only the set its lands come from. */
+        private String theme() {
+            return block.getSets().isEmpty() ? block.getLandSet().getCode() : block.getSets().get(0).getCode();
+        }
     }
 
-    public AdventureEventData createEvent(long eventSeed) {
-        Random random = new Random(eventSeed);
+    public int getEventsPerInn() {
+        return Math.max(1, Config.instance().getConfigData().eventsPerInn);
+    }
 
-        AdventureEventData e;
+    /** The events the inn holds, in the order of their slots. */
+    public List<AdventureEventData> getEvents(String pointID, int eventOrigin) {
+        List<AdventureEventData> events = new ArrayList<>();
+        for (AdventureEventData data : AdventurePlayer.current().getEvents()) {
+            if (data.sourceID.equals(pointID) && data.eventOrigin == eventOrigin)
+                events.add(data);
+        }
+        events.sort(Comparator.comparingInt(data -> data.slot));
+        return events;
+    }
+
+    /** The inn's slots that hold no event and may get a new one today. A cheap check, which generates nothing. */
+    public List<Integer> getOpenSlots(String pointID, int eventOrigin) {
+        Set<Integer> taken = new HashSet<>();
+        for (AdventureEventData data : getEvents(pointID, eventOrigin))
+            taken.add(data.slot);
+        List<Integer> open = new ArrayList<>();
+        for (int slot = 0; slot < getEventsPerInn(); slot++) {
+            if (!taken.contains(slot) && !isEventOnCooldown(pointID, slot))
+                open.add(slot);
+        }
+        return open;
+    }
+
+    private static String cooldownKey(String pointID, int slot) {
+        return pointID + "#" + slot;
+    }
+
+    private boolean isEventOnCooldown(String pointID, int slot) {
+        Long next = nextEventDate.get(cooldownKey(pointID, slot));
+        return next != null && next >= LocalDate.now().toEpochDay();
+    }
+
+    /** Builds an event for one of the inn's slots, unlike the ones it already holds, or null if there is nothing new to offer. */
+    public AdventureEventData createEvent(String pointID, int slot, List<AdventureEventData> others) {
+        return createEvent(getEventSeed(pointID, LocalDate.now().toEpochDay(), slot), others);
+    }
+
+    public AdventureEventData createEvent(long eventSeed, List<AdventureEventData> others) {
+        Random random = new Random(eventSeed);
         // After a certain number of wins, stop offering Jumpstart events
-        if (Current.player().getStatistic().totalWins() < 10 &&
-                random.nextInt(10) <= 2) {
-            e = new AdventureEventData(eventSeed, EventFormat.Jumpstart);
-        } else {
-            if (random.nextInt(4) == 3) {
-                // Experimental: 1 out of 4 chance for it to be a Sealed Deck event
-                e = new AdventureEventData(eventSeed, EventFormat.Sealed);
-            } else {
-                e = new AdventureEventData(eventSeed, EventFormat.Draft);
+        boolean beginner = Current.player().getStatistic().totalWins() < 10;
+        Set<EventFormat> formats = EnumSet.noneOf(EventFormat.class);
+        Set<String> themes = new HashSet<>();
+        Set<Offer> held = new HashSet<>();
+        for (AdventureEventData data : others) {
+            formats.add(data.format);
+            if (data.getCardBlock() == null)
+                continue; //its set is not in the game any more
+            themes.add(Offer.of(data).theme());
+            held.add(Offer.of(data));
+        }
+
+        Offer offer = pickVaried(() -> {
+            EventFormat format = rollFormat(random, beginner);
+            CardBlock block = AdventureEventData.pickCardBlockByFormat(format);
+            //No block covers cases where a realm has no edition that matches the event style
+            return block == null ? null : new Offer(format, block);
+        }, o -> !themes.contains(o.theme()) && !formats.contains(o.format()), o -> !themes.contains(o.theme()), o -> !held.contains(o));
+        return offer == null ? null : new AdventureEventData(eventSeed, offer.format(), offer.block());
+    }
+
+    static EventFormat rollFormat(Random random, boolean beginner) {
+        if (beginner && random.nextInt(10) <= 2)
+            return EventFormat.Jumpstart;
+        // Experimental: 1 out of 4 chance for it to be a Sealed Deck event
+        return random.nextInt(4) == 3 ? EventFormat.Sealed : EventFormat.Draft;
+    }
+
+    /**
+     * Rolls a few times for a candidate that passes the first wish, then for one that passes the next, and so on.
+     * Every wish gets its own rolls, so a wish that cannot be met here, such as a second set in a realm of one set, costs little.
+     * Returns null if no roll met even the last wish.
+     */
+    @SafeVarargs
+    static <T> T pickVaried(Supplier<T> roll, Predicate<T>... wishes) {
+        for (Predicate<T> wish : wishes) {
+            for (int i = 0; i < 6; i++) {
+                T candidate = roll.get();
+                if (candidate != null && wish.test(candidate))
+                    return candidate;
             }
         }
-
-        if (e.cardBlock == null) {
-            //covers cases where (somehow) editions that do not match the event style have been picked up
-            return null;
-        }
-        return e;
+        return null;
     }
 
     public AdventureEventData createEvent(EventFormat format, CardBlock cardBlock, String pointID) {
-        long eventSeed = getEventSeed(pointID);
+        long eventSeed = getEventSeed(pointID, LocalDate.now().toEpochDay(), 0);
         AdventureEventData e = new AdventureEventData(eventSeed, format, cardBlock);
         if(e.cardBlock == null)
              return null;
         return e;
     }
 
-    private static long getEventSeed(String pointID) {
-        long eventSeed;
-        long timeSeed = LocalDate.now().toEpochDay();
-        long placeSeed = Long.parseLong(pointID.replaceAll("[^0-9]", ""));
-        long room = Long.MAX_VALUE - placeSeed;
-        if (timeSeed > room) {
-            //ensuring we don't ever hit an overflow
-            eventSeed = Long.MIN_VALUE + timeSeed - room;
-        } else {
-            eventSeed = timeSeed + placeSeed;
-        }
-        return eventSeed;
+    /**
+     * The same inn rolls the same kinds of events all day. Every bit of the result depends on the inn, the day and the slot, because
+     * Random answers alike for seeds that are close together, which once left a town with one format for months.
+     */
+    static long getEventSeed(String pointID, long day, int slot) {
+        long seed = 0xcbf29ce484222325L;
+        for (int i = 0; i < pointID.length(); i++)
+            seed = (seed ^ pointID.charAt(i)) * 0x100000001b3L;
+        seed = mix(mix(seed ^ day) + slot);
+        return seed & Long.MAX_VALUE;
     }
 
-    public void initializeEvent(AdventureEventData e, String pointID, int eventOrigin, PointOfInterestChanges changes) {
+    /** The finisher of MurmurHash3, which spreads a change of one bit over all 64. */
+    private static long mix(long z) {
+        z = (z ^ (z >>> 33)) * 0xff51afd7ed558ccdL;
+        z = (z ^ (z >>> 33)) * 0xc4ceb9fe1a85ec53L;
+        return z ^ (z >>> 33);
+    }
+
+    public void initializeEvent(AdventureEventData e, String pointID, int eventOrigin, int slot, PointOfInterestChanges changes) {
         e.sourceID = pointID;
         e.eventOrigin = eventOrigin;
+        e.slot = slot;
 
         AdventureEventData.PairingStyle pairingStyle = switch (e.style) {
             case RoundRobin -> AdventureEventData.PairingStyle.RoundRobin;
@@ -164,7 +234,7 @@ public class AdventureEventController implements Serializable {
         e.generateParticipants();
 
         AdventurePlayer.current().addEvent(e);
-        nextEventDate.put(pointID, LocalDate.now().toEpochDay() + new Random().nextInt(2)); //next local event availability date
+        nextEventDate.put(cooldownKey(pointID, slot), LocalDate.now().toEpochDay() + new Random().nextInt(2)); //next availability date for this slot
     }
 
     public Deck generateBooster(String setCode) {

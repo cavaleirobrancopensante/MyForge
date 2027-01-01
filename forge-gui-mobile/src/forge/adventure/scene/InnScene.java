@@ -1,7 +1,9 @@
 package forge.adventure.scene;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.utils.Align;
 import com.github.tommyettinger.textra.TextraButton;
 import com.github.tommyettinger.textra.TextraLabel;
 import forge.Forge;
@@ -14,6 +16,10 @@ import forge.adventure.util.Controls;
 import forge.adventure.util.Current;
 import forge.model.CardBlock;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+
 /**
  * Scene for the Inn in towns
  */
@@ -21,7 +27,6 @@ public class InnScene extends UIScene {
     private static InnScene object;
     private static int localObjectId;
     private static String localPointOfInterestId;
-    private static AdventureEventData localEvent;
     Scene lastGameScene;
     public static InnScene instance() {
         return instance(null, "", null, -1);
@@ -36,10 +41,6 @@ public class InnScene extends UIScene {
         localObjectId = objectId;
         if (lastGameScene != null)
             object.lastGameScene=lastGameScene;
-        //Only pick up an event that already exists. Generating a new one (boosters, opponents) is slow, so it
-        //happens after the inn is on screen, see refreshStatus().
-        localEvent = findExistingLocalEvent();
-
         return object;
     }
 
@@ -67,7 +68,7 @@ public class InnScene extends UIScene {
         event = ui.findActor("event");
         eventDescription = ui.findActor("eventDescription");
 
-        ui.onButtonPress("event", InnScene.this::startEvent);
+        ui.onButtonPress("event", InnScene.this::chooseEvent);
     }
 
 
@@ -94,6 +95,7 @@ public class InnScene extends UIScene {
         super.render();
     }
 
+    private boolean eventCreationPending = false;
     int tempHealthCost = 0;
     static PointOfInterestChanges changes;
 
@@ -113,63 +115,75 @@ public class InnScene extends UIScene {
         tempHitPointCost.setDisabled(!purchaseable);
         tempHitPointCost.setText("[+GoldCoin] " + tempHealthCost);
 
-        localEvent = findExistingLocalEvent();
-        if (localEvent == null && !AdventureEventController.instance().isEventOnCooldown(localPointOfInterestId)) {
-            //A new event has to be generated. Show the inn right away and fill the event in once it's ready.
-            eventDescription.setText("[GREY]Loading events...");
-            event.setDisabled(true);
-            scheduleEventCreation();
-        } else {
+        List<Integer> openSlots = AdventureEventController.instance().getOpenSlots(localPointOfInterestId, localObjectId);
+        if (openSlots.isEmpty()) {
             updateEventStatus();
+        } else if (!eventCreationPending) {
+            //New events have to be generated. Show the inn right away and fill the events in once they're ready.
+            event.setDisabled(true);
+            scheduleEventCreation(new ArrayDeque<>(openSlots));
         }
     }
 
-    private void scheduleEventCreation() {
-        if (eventCreationPending)
-            return;
+    /** Creates the events one at a time, each after a frame that says how far it is, because generating one holds up the screen. */
+    private void scheduleEventCreation(Deque<Integer> slots) {
         eventCreationPending = true;
+        eventDescription.setText("[GREY]Loading events...");
+        final String pointID = localPointOfInterestId;
+        final int objectID = localObjectId;
         //Posted twice so at least one frame with the loading text is drawn before the blocking generation starts.
         Gdx.app.postRunnable(() -> Gdx.app.postRunnable(() -> {
             eventCreationPending = false;
             if (Forge.getCurrentScene() != this)
-                return; //Left the inn in the meantime, the event is created on the next visit.
-            initLocalEvent();
-            updateEventStatus();
+                return; //Left the inn in the meantime, the other events are created on the next visit.
+            if (!pointID.equals(localPointOfInterestId) || objectID != localObjectId) {
+                refreshStatus(); //Already in another inn
+                return;
+            }
+            createLocalEvent(slots.poll());
+            if (slots.isEmpty())
+                updateEventStatus();
+            else
+                scheduleEventCreation(slots);
         }));
     }
 
     private void updateEventStatus() {
-        if (localEvent == null){
+        List<AdventureEventData> events = localEvents();
+        event.setDisabled(events.isEmpty());
+        if (events.size() == 1) {
+            event.setText("Info");
+            eventDescription.setText(events.get(0).format + statusText(events.get(0)));
+            return;
+        }
+        event.setText("Events");
+        if (events.isEmpty()) {
             eventDescription.setText("[GREY]No events at this time");
-            event.setDisabled(true);
+            return;
         }
-        else{
-            event.setDisabled(false);
-            switch (localEvent.eventStatus){
-                case Available:
-                    eventDescription.setText(localEvent.format.toString() + " available");
-                    break;
-                case Entered:
-                    eventDescription.setText(localEvent.format.toString() + " [GREEN]entered");
-                    break;
-                case Ready:
-                    eventDescription.setText(localEvent.format.toString() + " [GREEN]ready");
-                    break;
-                case Started:
-                    eventDescription.setText(localEvent.format.toString() + " [GREEN]in progress");
-                    break;
-                case Completed:
-                    eventDescription.setText(localEvent.format.toString() + " [GREEN]rewards available");
-                    break;
-                case Awarded:
-                    eventDescription.setText(localEvent.format.toString() + " complete");
-                    break;
-                case Abandoned:
-                    eventDescription.setText(localEvent.format.toString() + " [RED]abandoned");
-                    event.setDisabled(true);
-                    break;
-            }
-        }
+        long rewards = events.stream().filter(e -> e.eventStatus == AdventureEventController.EventStatus.Completed).count();
+        long joined = events.stream().filter(e -> switch (e.eventStatus) {
+            case Entered, Ready, Started -> true;
+            default -> false;
+        }).count();
+        if (rewards > 0)
+            eventDescription.setText(events.size() + " events, [GREEN]rewards available");
+        else if (joined > 0)
+            eventDescription.setText(events.size() + " events, [GREEN]" + joined + " joined");
+        else
+            eventDescription.setText(events.size() + " events available");
+    }
+
+    private static String statusText(AdventureEventData data) {
+        return switch (data.eventStatus) {
+            case Available -> " available";
+            case Entered -> " [GREEN]entered";
+            case Ready -> " [GREEN]ready";
+            case Started -> " [GREEN]in progress";
+            case Completed -> " [GREEN]rewards available";
+            case Awarded -> " complete";
+            case Abandoned -> " [RED]abandoned";
+        };
     }
 
     private void sell() {
@@ -178,39 +192,65 @@ public class InnScene extends UIScene {
         Forge.switchScene(scene);
     }
 
-    private boolean eventCreationPending = false;
-
-    private static AdventureEventData findExistingLocalEvent() {
-        for (AdventureEventData data :  AdventurePlayer.current().getEvents()){
-            if (data.sourceID.equals(localPointOfInterestId) && data.eventOrigin == localObjectId){
-                return data;
-            }
-        }
-        return null;
+    private static List<AdventureEventData> localEvents() {
+        return AdventureEventController.instance().getEvents(localPointOfInterestId, localObjectId);
     }
 
-    private static void initLocalEvent() {
-        localEvent = findExistingLocalEvent();
-        if (localEvent != null)
-            return;
+    private static void createLocalEvent(int slot) {
         AdventureEventController controller = AdventureEventController.instance();
-        localEvent = controller.createEvent(localPointOfInterestId);
-        if(localEvent != null)
-            controller.initializeEvent(localEvent, localPointOfInterestId, localObjectId, changes);
+        AdventureEventData created = controller.createEvent(localPointOfInterestId, slot, localEvents());
+        if (created != null)
+            controller.initializeEvent(created, localPointOfInterestId, localObjectId, slot, changes);
     }
 
+    /** Puts the given event in the inn's first slot. */
     public static void replaceLocalEvent(AdventureEventController.EventFormat format, CardBlock cardBlock) {
-        AdventurePlayer.current().getEvents().removeIf((data) -> data.sourceID.equals(localPointOfInterestId) && data.eventOrigin == localObjectId);
         AdventureEventController controller = AdventureEventController.instance();
-        localEvent = controller.createEvent(format, cardBlock, localPointOfInterestId);
-        if(localEvent != null)
-            controller.initializeEvent(localEvent, localPointOfInterestId, localObjectId, changes);
+        AdventureEventData created = controller.createEvent(format, cardBlock, localPointOfInterestId);
+        if (created == null)
+            return;
+        localEvents().stream().filter(data -> data.slot == 0).forEach(AdventurePlayer.current()::removeEvent);
+        controller.initializeEvent(created, localPointOfInterestId, localObjectId, 0, changes);
     }
 
-    private void startEvent(){
+    /** Opens the inn's event, or lists them to choose from when there are several. */
+    private void chooseEvent() {
+        List<AdventureEventData> events = localEvents();
+        if (events.isEmpty())
+            return;
+        if (events.size() == 1) {
+            startEvent(events.get(0));
+            return;
+        }
+        Dialog list = Controls.newDialog("");
+        list.getContentTable().add(Controls.newTextraLabel("Choose an event")).padBottom(4).row();
+        float width = Math.min(stage.getWidth() - 40, 300);
+        for (AdventureEventData data : events) {
+            TextraButton choice = Controls.newTextButton(describe(data), () -> {
+                removeDialog();
+                startEvent(data);
+            });
+            choice.getTextraLabel().setWrap(true);
+            choice.getTextraLabel().setAlignment(Align.center);
+            list.getContentTable().add(choice).width(width).height(46).padBottom(3).row();
+        }
+        list.button(Controls.newTextButton(Forge.getLocalizer().getMessage("lblBack"), this::removeDialog));
+        showDialog(list);
+    }
 
-        Forge.switchScene(EventScene.instance(this, localEvent, changes), true);
+    private static String describe(AdventureEventData data) {
+        //A Jumpstart block is named after its set and then Jumpstart, which the format already says
+        String set = data.getCardBlock() == null ? data.cardBlockName : data.getCardBlock().getName();
+        String name = data.format + (set.equals(data.format.toString()) ? "" : ": " + set.replaceFirst(" Jumpstart$", ""));
+        if (data.eventStatus != AdventureEventController.EventStatus.Available)
+            return name + "\n" + statusText(data).trim();
+        float townPriceModifier = changes == null ? 1f : changes.getTownPriceModifier();
+        return name + "\n" + Math.round(data.eventRules.goldToEnter * townPriceModifier) + " [+Gold]  or  "
+                + Math.round(data.eventRules.shardsToEnter * townPriceModifier) + " [+Shards]";
+    }
 
+    private void startEvent(AdventureEventData data) {
+        Forge.switchScene(EventScene.instance(this, data, changes), true);
     }
 
 }
