@@ -1,0 +1,26 @@
+name: tmp tavern
+on: {push: {branches: [tmp-tavern-test]}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17', cache: maven}
+      - run: sudo apt-get update -qq; sudo apt-get install -yqq xvfb libgl1-mesa-dri libglx-mesa0 imagemagick >/dev/null
+      - run: |
+          mvn -B -q -pl forge-gui-mobile-dev -am package -Dtest=AdventureEventControllerTest -Dsurefire.failIfNoSpecifiedTests=false -Dlaunch4j.skip=true 2>&1 | grep -vi warn | tail -40
+          ls forge-gui-mobile-dev/target/*.jar; cat forge-gui-mobile/target/surefire-reports/*.txt
+      - run: |
+          cd forge-gui; mkdir -p /tmp/s ~/.forge/adventure; J=$(ls ../forge-gui-mobile-dev/target/*dependencies.jar)
+          X=0
+          go() { echo "== $1 $2"; echo "{\"width\":$4,\"height\":$5,\"plane\":\"$2\",\"fullScreen\":false}" > ~/.forge/adventure/settings.json
+            timeout 500 xvfb-run -a -s "-screen 0 1600x1400x24" java -Xmx4g -Dfile.encoding=UTF-8 --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED --add-opens java.desktop/java.beans=ALL-UNNAMED -Dshots=/tmp/s -Dtag=$1 -Dwant=$3 -cp $J forge.app.TavernTest width=$4 height=$5 > /tmp/$1.log 2>&1 || X=1
+            grep -a '^TT' /tmp/$1.log || tail -60 /tmp/$1.log; grep -a -A12 'TT FAILED\|^TT java\|Exception' /tmp/$1.log | head -30; }
+          go wide Shandalar 3 1280 720
+          go tall Shandalar 3 540 960
+          go oneset Crystal_Kingdoms 2 1280 720
+          for f in /tmp/s/*.png; do n=$(basename $f .png); convert $f -resize 900x900 -quality 60 /tmp/s/$n.jpg; base64 -w 4000 /tmp/s/$n.jpg | sed "s/^/@@$n@@/"; done
+          exit $X
