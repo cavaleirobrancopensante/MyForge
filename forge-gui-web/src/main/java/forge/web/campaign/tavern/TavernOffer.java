@@ -32,13 +32,29 @@ record TavernOffer(EventFormat format, String block, String combo, String art) {
             if (blocks.isEmpty()) {
                 continue;
             }
-            final CardBlock block = blocks.get(random.nextInt(blocks.size()));
-            final List<String> combos = combos(block, format);
-            if (!combos.isEmpty()) {
-                return new TavernOffer(format, block.getName(), combos.get(random.nextInt(combos.size())), art(block, random));
+            final List<TavernOffer> offers = offers(blocks.get(random.nextInt(blocks.size())), format, random);
+            if (!offers.isEmpty()) {
+                return offers.get(random.nextInt(offers.size()));
             }
         }
         return null;
+    }
+
+    /** Every event that a block can be played as, one for each of its pack combinations. */
+    private static List<TavernOffer> offers(final CardBlock block, final EventFormat format, final Random random) {
+        final String art = art(block, random);
+        return combos(block, format).stream().map(combo -> new TavernOffer(format, block.getName(), combo, art)).toList();
+    }
+
+    /** Every event that can ever be on the board. */
+    static List<TavernOffer> all() {
+        final List<TavernOffer> out = new ArrayList<>();
+        final Random random = new Random();
+        for (final EventFormat format : List.of(EventFormat.BOOSTER_DRAFT, EventFormat.SEALED)) {
+            // Vintage allows every set the other pools do
+            blocks(legal(FModel.getFormats().getVintage()), Set.of()).forEach(b -> out.addAll(offers(b, format, random)));
+        }
+        return out;
     }
 
     /** The sets an event is drawn from, newer ones more often, in the shares Adventure's inns use. Each pool leaves out Standard's sets, which have their own. */

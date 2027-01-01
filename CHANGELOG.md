@@ -12,6 +12,9 @@ What is different in MyForge compared with Forge. Newest first. Every change to 
 - If you cannot pay for any table, the house pays for the Hearth table.
 - Your gold and events are saved, and are part of the **My saves** download.
 
+**Fixed**
+- When you opened the game on a second device, the first one could sometimes take it back. It now stays with the device you opened last.
+
 **Good to know**
 - This is only in the browser version. The Android version has the taverns of Adventure mode.
 

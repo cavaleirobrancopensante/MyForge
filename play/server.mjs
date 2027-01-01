@@ -88,9 +88,12 @@ function ownPage(req) {
 }
 
 const device = req => /(?:^|;\s*)myforge_device=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
-/** The device playing now, and the ones that may take over from it: those whose player just opened or came back to the page. */
+/** The device playing now, and when each other device may take over from it. A device whose player just opened the page may at once. */
 let playing = null;
-const mayTakeOver = new Set();
+const mayTakeOver = new Map();
+/** A page that was just replaced waits this long, because a page that reconnects at once does so by itself, and not for its player. */
+const REPLACED_MS = 3000;
+const takesOver = id => { const from = mayTakeOver.get(id); mayTakeOver.delete(id); return from !== undefined && Date.now() >= from; };
 
 /** Tells a page that another one is playing. It stops reconnecting until its player comes back to it (4000 in Forge's net.ts). */
 function standAside(req, client) {
@@ -218,7 +221,7 @@ const server = http.createServer(async (req, res) => {
   const headers = forgeHeaders(req);
   if (isPage) {
     const id = device(req) || randomUUID();
-    mayTakeOver.add(id);
+    mayTakeOver.set(id, 0);
     res.setHeader('set-cookie', `myforge_device=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000`);
   }
   if (isPage) { delete headers['accept-encoding']; delete headers['if-none-match']; }
@@ -256,8 +259,8 @@ server.on('upgrade', (req, client, head) => {
   const me = device(req) || 'unknown';
   if (playing && playing.me !== me) {
     // A page left open somewhere reconnects by itself after a restart. It must not take the game from the one in use
-    if (!mayTakeOver.delete(me)) { mayTakeOver.add(me); return standAside(req, client); }
-    mayTakeOver.add(playing.me);
+    if (!takesOver(me)) { mayTakeOver.set(me, 0); return standAside(req, client); }
+    mayTakeOver.set(playing.me, Date.now() + REPLACED_MS);
   } else {
     mayTakeOver.delete(me);
   }
@@ -274,8 +277,10 @@ server.on('upgrade', (req, client, head) => {
   });
   sockets++;
   let counted = true;
-  const end = () => { if (counted) { counted = false; sockets--; if (playing === seat) playing = null; } up.destroy(); client.destroy(); };
-  up.on('error', end).on('close', end);
+  const end = () => { if (counted) { counted = false; sockets--; if (playing === seat) playing = null; } up.destroy(); };
+  // Forge's last words say that another page is playing, and a page that misses them takes the game back. So they are sent before closing
+  const finish = () => { end(); client.end(); setTimeout(() => client.destroy(), 2000).unref(); };
+  up.on('error', finish).on('close', finish);
   client.on('close', end);
 });
 

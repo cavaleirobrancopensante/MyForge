@@ -141,7 +141,7 @@ public final class OfflinePools {
     }
 
     /** Builds the pool that the form describes, or returns null if cancelled. It may ask the host's browser a question, so do not call it on the socket thread. */
-    static DeckGroup create(final SealedCreate c, final String name) {
+    public static DeckGroup create(final SealedCreate c, final String name) {
         final SealedCardPoolGenerator gen = generator(c);
         if (gen.isEmpty()) {
             throw new IllegalArgumentException(Localizer.getInstance().getMessage("lblWebEventsNoPacks"));

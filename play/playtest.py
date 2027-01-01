@@ -172,6 +172,20 @@ def tavern(page):
     print('TAVERN OK', text_of(page)[:300])
 
 
+def switch_devices(browser, times):
+    """The page opened last must keep the game, and the one it replaced must not take it back."""
+    pages = [browser.new_context().new_page(), browser.new_context().new_page()]
+    for i in range(times):
+        now, before = pages[i % 2], pages[1 - i % 2]
+        enter(now, 'Tester')
+        now.wait_for_timeout(1500)
+        assert now.locator('#banner').is_hidden(), f'The page left behind took the game back (switch {i})'
+        assert i == 0 or before.locator('#banner').is_visible(), f'Two pages think that they are playing (switch {i})'
+    for page in pages:
+        page.context.close()
+    print('SWITCH OK')
+
+
 def main():
     seed_tavern()
     wait_ready()
@@ -200,6 +214,7 @@ def main():
         phone.locator('[data-mode=play]').wait_for(timeout=30000)
         phone.wait_for_timeout(2000)
         shot(phone, 'phone-menu')
+        switch_devices(browser, 12)
         tavern(browser.new_context(viewport={'width': 1280, 'height': 800}).new_page())
         browser.close()
 
