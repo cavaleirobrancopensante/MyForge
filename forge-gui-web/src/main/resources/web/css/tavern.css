@@ -1,0 +1,33 @@
+/* The tavern's board: one card for each table, with a card of the event's set above its prizes. */
+
+#campaign:has(.tavern-page) { min-height: 100%; }
+.tavern-page { display: grid; align-content: start; }
+.tavern-page > .setup-head { justify-self: center; width: min(100% - 40px, 960px); margin-top: 40px; }
+.tavern-page > :is(.tv-board, .tv-foot, .limited-error) { justify-self: center; width: min(100% - 40px, 960px); }
+.tv-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+.tv-table { display: grid; grid-template-rows: auto auto 1fr auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: clip; }
+.tv-table:is(.joined, .done) { border-color: var(--accent-2); }
+.tv-art { position: relative; height: 132px; background: radial-gradient(80% 90% at 82% 18%, #3b3420 0%, transparent 62%), linear-gradient(160deg, #182030, #0c1119) center 25% / cover no-repeat; }
+.tv-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, var(--surface) 100%); }
+.tv-name { position: absolute; z-index: 1; left: 12px; top: 12px; padding: 4px 10px; border-radius: 999px; background: #0b0e14d9; color: var(--accent-2); font-size: 12px; font-weight: 700; }
+.tv-what { padding: 4px 18px 12px; display: grid; gap: 3px; }
+.tv-what h3 { margin: 0; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.tv-what .muted, .tv-foot .muted { color: var(--muted); font-size: 12.5px; }
+.tv-prizes { align-self: end; margin: 0; padding: 0 10px 12px; list-style: none; display: grid; gap: 2px; font-size: 13px; }
+.tv-prizes li { display: flex; justify-content: space-between; align-items: center; min-height: 28px; padding: 2px 8px; border-radius: 6px; }
+.tv-prizes li.reached { background: var(--accent-soft); outline: 1px solid var(--accent-2); }
+.tv-prizes b { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.tv-prizes b.muted { color: var(--muted); font-weight: 400; }
+.tv-prizes img { width: 18px; height: 18px; }
+.tv-do { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border-top: 1px dashed var(--line-bright); background: color-mix(in srgb, var(--bg-deep) 35%, transparent); }
+.tv-do button { flex: 1 1 auto; min-height: 40px; }
+.tv-do p { flex: 1 1 100%; margin: 0; font-size: 13px; }
+.tv-do .danger { color: var(--concede); border-color: color-mix(in srgb, var(--concede) 45%, var(--line)); }
+.tv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 84px; }
+.to-tavern { margin-left: 10px; }
+@media (max-width: 800px) {
+  .tv-board { grid-template-columns: 1fr; }
+  .tv-art { height: 104px; }
+  .tavern-page > .setup-head { margin-top: 14px; }
+  .to-tavern { margin-left: 0; }
+}

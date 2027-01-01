@@ -2,6 +2,19 @@
 
 What is different in MyForge compared with Forge. Newest first. Every change to the game gets a number and an entry here.
 
+## 2. A tavern in the browser version (1 January 2027)
+
+**What's new**
+- **Tavern**, under Play with AI, is a board of three events to join for gold. Each is a Draft or Sealed Deck of a different set.
+- The three tables have their own stakes: the Hearth table costs 100 gold, the Guild table 250 and the High table 600. You start with 300.
+- Every event is a knockout for eight players. One win pays half the fee back, two wins pay one and a half times the fee, and the champion gets four times the fee.
+- Once an event is played and its prize collected, its table gets a new one straight away. New events for the whole board cost 25 gold.
+- If you cannot pay for any table, the house pays for the Hearth table.
+- Your gold and events are saved, and are part of the **My saves** download.
+
+**Good to know**
+- This is only in the browser version. The Android version has the taverns of Adventure mode.
+
 ## 1. Taverns offer several events (1 January 2027)
 
 **What's new**

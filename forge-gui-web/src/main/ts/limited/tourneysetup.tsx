@@ -124,8 +124,8 @@ export function tourneyOf(v: TourneyValue): Settings | undefined {
     loss: v.loss ?? newTourney.loss };
 }
 
-/** The tournament chosen for a pool, with its Edit and Start buttons. */
-export function PlannedTourney({ pool, planned, short, edit, actions }: { pool: PoolRow; planned: Settings; short: boolean; edit: () => void; actions: Actions }) {
+/** The tournament chosen for a pool, with its Edit and Start buttons. A tournament that is not the player's to change has no Edit. */
+export function PlannedTourney({ pool, planned, short, edit, actions }: { pool: PoolRow; planned: Settings; short: boolean; edit?: () => void; actions: Actions }) {
   const [[, name], ...rest] = tourneyRows(planned, pool.choices);
   return (
     <div class="ty-card ty-mine">
@@ -135,7 +135,7 @@ export function PlannedTourney({ pool, planned, short, edit, actions }: { pool: 
         <span class="muted">{rest.map(([label, v]) => `${label}: ${v}`).join(' · ')}</span>
       </div>
       <div class="ty-mine-act">
-        <button onClick={edit}>{t('lblEdit')}</button>
+        {edit && <button onClick={edit}>{t('lblEdit')}</button>}
         <button class="primary" disabled={short} onClick={() => actions.tourneyStart(pool.name)}>{t('lblWebTourneyStart')}</button>
       </div>
     </div>

@@ -30,6 +30,7 @@ import forge.web.WebSession.Event;
 import forge.web.WebSession.Setup;
 import forge.web.WebSession.Stage;
 import forge.web.WebSession.Tourney;
+import forge.web.campaign.tavern.TavernBook;
 import forge.web.deck.DeckFacts;
 import forge.web.deck.DeckStore;
 import forge.web.deck.DeckWorkspace;
@@ -183,8 +184,19 @@ public final class TournamentSession implements IHasForgeLog {
 
         @Override
         public void changed() {
+            payTavern();
             if (open == this) {
                 send();
+            }
+        }
+
+        /** An event of the tavern is decided as soon as the player can play no more matches, whether or not the rest of the bracket is played. */
+        private void payTavern() {
+            if (back instanceof Event e) {
+                final TournamentView v = runner.view();
+                if (v.over() || v.entrants().get(PLAYER).out()) {
+                    TavernBook.shared().finished(e.kind(), e.pool(), v.standing(PLAYER).wins());
+                }
             }
         }
 

@@ -11,6 +11,7 @@ Sign in to GitHub, then press the green button. The game opens in a new tab. Use
 
 - Keep the Codespace tab open while you play. Progress is saved as you go, but a match in progress is lost if the Codespace stops.
 - All your devices count as the same player, so you can start a match on a PC and go on with it on a phone.
+- The **Tavern**, under Play with AI, offers draft and sealed events to enter for gold.
 - **My saves**, in the game's menu, downloads a copy of your decks and progress, or restores one.
 - It runs on your own GitHub account's free Codespaces hours. Stop it at [github.com/codespaces](https://github.com/codespaces) when you finish, to save hours.
 

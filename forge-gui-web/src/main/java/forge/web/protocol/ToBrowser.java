@@ -686,9 +686,10 @@ public final class ToBrowser {
     }
 
     /** One saved pool. changed is the day it was last saved or played, as yyyy-MM-dd. choices are the tournaments its
-     *  players can play, and tourney is the one chosen for it, or null. run is the unfinished one saved for it, which opening the pool loads. */
+     *  players can play, and tourney is the one chosen for it, or null. run is the unfinished one saved for it, which opening the pool loads.
+     *  tavern says it was made for an event of the tavern. */
     public record PoolRow(String name, boolean built, int deckSize, String colors, @Nullable String changed, List<Opponent> opponents,
-            TourneyChoices choices, @Nullable Settings tourney, @Nullable PoolRun run) {
+            TourneyChoices choices, @Nullable Settings tourney, @Nullable PoolRun run, boolean tavern) {
     }
 
     /** How far the tournament being played with a pool is. */

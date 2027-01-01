@@ -1,6 +1,6 @@
 """Plays the browser version as a person would: names a player, opens a match against the AI, keeps a hand,
 then checks that saves come back after a restart and a restore. Run it against a started play/server.mjs."""
-import base64, os, re, sys, time, urllib.request
+import base64, json, os, re, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 URL = os.environ.get('MYFORGE_URL', 'http://localhost:8080/')
@@ -69,7 +69,111 @@ def play_match(page, tag):
     print(tag, 'MATCH', re.sub(r'\s+', ' ', page.locator('body').inner_text())[:800])
 
 
+def text_of(page, where='body'):
+    return re.sub(r'\s+', ' ', page.locator(where).first.inner_text())
+
+
+def board():
+    return json.load(open(os.path.join(os.environ['MYFORGE_DATA'], 'saves', 'tavern', 'tavern.json')))
+
+
+def seed_tavern():
+    """A board with a draft and a sealed event, so both are always played. The third table is left for the game to fill."""
+    folder = os.path.join(os.environ['MYFORGE_DATA'], 'saves', 'tavern')
+    os.makedirs(folder, exist_ok=True)
+    seats = [{'offer': {'format': f, 'block': b, 'combo': c}, 'stage': 'OPEN', 'wins': 0} for f, b, c in
+             [('BOOSTER_DRAFT', 'Bloomburrow', 'BLB'), ('SEALED', 'Foundations', 'FDN')]]
+    with open(os.path.join(folder, 'tavern.json'), 'w') as f:
+        json.dump({'gold': 400, 'entered': 0, 'won': 0, 'matchWins': 0, 'seats': seats}, f)
+
+
+def to_tavern(page):
+    page.locator('[data-mode=play]').click()
+    page.get_by_role('button', name=re.compile('^Tavern')).first.click()
+    page.locator('.tv-table').first.wait_for(timeout=60000)
+
+
+def tavern(page):
+    """Joins both events, drafts one and loses its first match, then collects its prize."""
+    page.set_default_timeout(60000)
+    enter(page, 'Tester')
+    to_tavern(page)
+    page.wait_for_timeout(4000)
+    shot(page, 'tavern')
+    print('TAVERN', text_of(page, '.tavern-page'))
+    page.locator('[data-table="1"] .tv-do .primary').click()
+    page.locator('#editor').wait_for(state='visible')
+    page.wait_for_timeout(3000)
+    shot(page, 'tavern-sealed')
+    page.get_by_role('button', name='Done', exact=True).first.click()
+    page.wait_for_timeout(2000)
+    shot(page, 'tavern-pool')
+    page.locator('.to-tavern').click()
+    page.locator('[data-table="1"].joined').wait_for()
+    assert board()['gold'] == 150, board()
+
+    page.locator('[data-table="0"] .tv-do .primary').click()
+    page.locator('.draft-slot .tile').first.wait_for(timeout=90000)
+    page.wait_for_timeout(2500)
+    shot(page, 'tavern-draft')
+    for pick in range(60):
+        if page.locator('#editor').is_visible():
+            break
+        try:
+            page.locator('.draft-slot .tile').first.click(timeout=6000)
+            page.locator('.draft-slot .confirm').first.click(timeout=6000)
+        except Exception:
+            pass  # the pack was being dealt, or the draft has ended
+        page.wait_for_timeout(700)
+    print('TAVERN PICKS', pick)
+    page.locator('#editor').wait_for(state='visible')
+    page.wait_for_timeout(2000)
+    page.get_by_role('button', name='Done', exact=True).first.click()
+    page.get_by_role('button', name='Start the tournament').click()
+    page.locator('.tourney .ty-mine .primary').wait_for()
+    page.wait_for_timeout(1500)
+    shot(page, 'tavern-bracket')
+    page.locator('.tourney .ty-mine .primary').click()
+    page.locator('#match').wait_for(timeout=90000)
+    page.wait_for_timeout(8000)
+    page.locator('#match .tools .more').click()
+    page.locator('.card-menu-item.concede').click()
+    page.locator('.concede-ask .danger, .concede-ask button:has-text("Concede")').first.click()
+    page.wait_for_timeout(9000)
+    shot(page, 'tavern-lost')
+    print('TAVERN LOST', text_of(page)[-500:])
+    for _ in range(4):
+        if page.locator('.to-tavern').is_visible():
+            break
+        page.get_by_role('button', name=re.compile('tournament|continue', re.I)).last.click()
+        page.wait_for_timeout(5000)
+    page.wait_for_timeout(3000)
+    shot(page, 'tavern-out')
+    page.locator('.to-tavern').click()
+    page.locator('[data-table="0"].done').wait_for()
+    page.wait_for_timeout(1500)
+    shot(page, 'tavern-done')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(1500)
+    shot(page, 'tavern-phone')
+    page.set_viewport_size({'width': 1280, 'height': 800})
+    page.locator('[data-table="0"] .tv-do .primary').click()
+    page.locator('[data-table="0"].open').wait_for()
+    now = board()
+    assert now['gold'] == 50 and now['entered'] == 2 and now['seats'][1]['stage'] == 'JOINED', now
+    page.locator('[data-table="1"] .tv-do .primary').click()
+    page.locator('#editor').wait_for(state='visible')  # its deck was never built
+    page.goto(URL)
+    page.locator('#editor').wait_for(state='visible')
+    page.wait_for_timeout(2000)
+    page.get_by_role('button', name='Done', exact=True).first.click()
+    page.locator('.to-tavern').click()
+    page.locator('[data-table="1"].joined').wait_for()  # a reload keeps the place
+    print('TAVERN OK', text_of(page)[:300])
+
+
 def main():
+    seed_tavern()
     wait_ready()
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -96,6 +200,7 @@ def main():
         phone.locator('[data-mode=play]').wait_for(timeout=30000)
         phone.wait_for_timeout(2000)
         shot(phone, 'phone-menu')
+        tavern(browser.new_context(viewport={'width': 1280, 'height': 800}).new_page())
         browser.close()
 
 
