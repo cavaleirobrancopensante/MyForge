@@ -1,15 +1,13 @@
 name: Browser version
-on: { push: { branches: [tmp-web-tavern] } }
+on: { push: { branches: [tmp-web-tavern, tmp-probe] } }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '17', cache: maven }
+        with: { distribution: temurin, java-version: '17' }
       - run: |
-          mvn -B -q -Pweb -pl forge-gui-web -am package -DskipTests -Dlaunch4j.skip=true
-          python3 play/pages/build.py forge-gui-web/target/*-jar-with-dependencies.jar site/MyForge
+          cd probe; mkdir c; javac -d c Probe.java; jar cf probe.jar -C c .
           pip install -q playwright && playwright install --with-deps chromium > /dev/null
-          node play/pages/serve.mjs site & sleep 2; SHOTS_IN_LOG=1 python play/pages/playtest.py
+          node ../play/pages/serve.mjs . & sleep 2; python run.py
