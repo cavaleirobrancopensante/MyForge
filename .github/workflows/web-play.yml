@@ -10,4 +10,4 @@ jobs:
       - run: |
           cd probe; mkdir c; javac -d c Probe.java; jar cf probe.jar -C c .
           pip install -q playwright && playwright install --with-deps chromium > /dev/null
-          node ../play/pages/serve.mjs . & sleep 2; python run.py
+          node ../play/pages/serve.mjs . & curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null localhost:8090/index.html; python run.py
