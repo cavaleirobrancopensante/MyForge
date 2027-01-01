@@ -4,7 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.scenes.scene2d.*;
-import com.badlogic.gdx.scenes.scene2d.ui.*;
+
 import com.github.tommyettinger.textra.*;
 import forge.Forge;
 import forge.adventure.data.*;
@@ -17,6 +17,7 @@ import forge.card.ColorSet;
 import forge.item.PaperCard;
 import forge.model.FModel;
 import java.util.*;
+import java.util.List;
 import java.util.concurrent.*;
 
 public class TavernTest {
