@@ -14,6 +14,14 @@ Sign in to GitHub, then press the green button. The game opens in a new tab. Use
 - **My saves**, in the game's menu, downloads a copy of your decks and progress, or restores one.
 - It runs on your own GitHub account's free Codespaces hours. Stop it at [github.com/codespaces](https://github.com/codespaces) when you finish, to save hours.
 
+## Play on Android
+
+**[Download MyForge.apk](https://github.com/cavaleirobrancopensante/MyForge/releases/download/android-latest/MyForge.apk)** and open it on your phone. This version has Adventure mode.
+
+- It needs Android 8 or newer. On the first start it downloads the game files, so use wifi.
+- It installs beside the official Forge as its own app, called MyForge, with its own saves.
+- It offers new versions by itself when it starts.
+
 ## What we changed
 
 Every change to the game is listed in the [change log](CHANGELOG.md).

@@ -738,6 +738,8 @@
             <id>android-dev-build</id>
             <properties>
                 <app.id.dev>forge.app.dev</app.id.dev>
+                <app.label>Forge (dev)</app.label>
+                <app.version.suffix>-dev</app.version.suffix>
                 <packaging.type>apk</packaging.type>
             </properties>
             <build>
@@ -843,7 +845,7 @@
                                     <goal>manifest-merger</goal>
                                 </goals>
                                 <configuration>
-                                    <manifestVersionName>${snapshot-version}-dev</manifestVersionName>
+                                    <manifestVersionName>${snapshot-version}${app.version.suffix}</manifestVersionName>
                                 </configuration>
                             </execution>
                             <execution>
@@ -854,7 +856,7 @@
                                 </goals>
                                 <configuration>
                                     <versionCodeUpdateFromVersion>false</versionCodeUpdateFromVersion>
-                                    <manifestApplicationLabel>Forge (dev)</manifestApplicationLabel>
+                                    <manifestApplicationLabel>${app.label}</manifestApplicationLabel>
                                     <manifestProviderAuthorities>
                                         <io.sentry.android.core.SentryInitProvider>${app.id.dev}.SentryInitProvider</io.sentry.android.core.SentryInitProvider>
                                         <io.sentry.android.core.SentryPerformanceProvider>${app.id.dev}.SentryPerformanceProvider</io.sentry.android.core.SentryPerformanceProvider>

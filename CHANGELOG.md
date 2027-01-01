@@ -17,10 +17,14 @@ What is different in MyForge compared with Forge. Newest first. Every change to 
 **Good to know**
 - A world with only one set, such as Crystal Kingdoms, offers two events: a Draft and a Sealed Deck.
 - Works with old saves. An event you already had stays.
-- This is in Adventure mode, which the browser version does not have.
+- This is in Adventure mode, which is in the Android version but not in the browser version.
 - To change the number of events, set `eventsPerInn` in a world's `config.json`.
+
+## Ways to play
+
+- **Android (1 January 2027):** an app of our own, MyForge, which updates from this repository. See the README.
+- **Browser (1 January 2027):** everything except Adventure mode.
 
 ## Before the first change
 
 - Forge's code was brought into this repository on 1 January 2027.
-- The game can be played in a browser, with saves to download and restore. See the README.
