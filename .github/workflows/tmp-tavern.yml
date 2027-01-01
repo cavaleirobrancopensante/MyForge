@@ -11,7 +11,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - run: sudo apt-get update -qq; sudo apt-get install -yqq xvfb libgl1-mesa-dri libglx-mesa0 imagemagick >/dev/null
       - run: |
-          mvn -B -q -pl forge-gui-mobile-dev -am package -Dtest=AdventureEventControllerTest -Dsurefire.failIfNoSpecifiedTests=false -Dlaunch4j.skip=true 2>&1 | grep -vi warn | tail -40
+          mvn -B -q -pl forge-gui-mobile-dev -am package -Dtest=AdventureEventControllerTest -Dsurefire.failIfNoSpecifiedTests=false -Dlaunch4j.skip=true -Dcheckstyle.skip=true 2>&1 | grep -vi warn | tail -40
           ls forge-gui-mobile-dev/target/*.jar; cat forge-gui-mobile/target/surefire-reports/*.txt
       - run: |
           cd forge-gui; mkdir -p /tmp/s ~/.forge/adventure; J=$(ls ../forge-gui-mobile-dev/target/*dependencies.jar)
