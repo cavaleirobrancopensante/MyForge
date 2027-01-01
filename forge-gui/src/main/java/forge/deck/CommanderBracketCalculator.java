@@ -1,0 +1,270 @@
+package forge.deck;
+
+import forge.item.PaperCard;
+import forge.localinstance.properties.ForgeConstants;
+import forge.util.FileUtil;
+import forge.util.Localizer;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.IntStream;
+import java.util.Map.Entry;
+
+public final class CommanderBracketCalculator {
+    private static final String LATE_GAME = "late_game";
+    private static final String EARLY_GAME = "early_game";
+
+    private static final Data DATA = new Data();
+    private static final Localizer localizer = Localizer.getInstance();
+
+    private CommanderBracketCalculator() {
+    }
+
+    public static Result calculate(final Deck deck) {
+        if (deck == null) {
+            return Result.empty();
+        }
+
+        return calculate(getDeckCardNames(deck));
+    }
+
+    public static Result calculate(final Set<String> cardNames) {
+        final Set<String> deckCards = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        deckCards.addAll(cardNames);
+        final List<String> gamechangers = DATA.findCards(deckCards, DATA.gamechangers);
+        final List<String> massLandDenial = DATA.findCards(deckCards, DATA.massLandDenial);
+        final List<String> extraTurns = DATA.findCards(deckCards, DATA.extraTurns);
+        final List<String> chainedExtraTurns = DATA.findCards(deckCards, DATA.chainedExtraTurns);
+        final List<Combo> lateGameCombos = DATA.findCombos(deckCards, LATE_GAME);
+        final List<Combo> earlyGameCombos = DATA.findCombos(deckCards, EARLY_GAME);
+
+        return new Result(gamechangers, massLandDenial, extraTurns, chainedExtraTurns, lateGameCombos, earlyGameCombos);
+    }
+
+    public static int getBracket(final Deck deck) {
+        return calculate(deck).bracket();
+    }
+
+    public static String getExplanation(final Deck deck) {
+        return calculate(deck).toExplanation();
+    }
+
+    private static Set<String> getDeckCardNames(final Deck deck) {
+        final Set<String> result = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (final Entry<PaperCard, Integer> cardEntry : deck.getAllCardsInASinglePool()) {
+            result.addAll(cardEntry.getKey().getAllSearchableNames());
+        }
+        return result;
+    }
+
+    public static Set<String> getCardNames(final PaperCard card) {
+        final Set<String> result = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (card != null) {
+            result.addAll(card.getAllSearchableNames());
+        }
+        return result;
+    }
+
+    private static String normalize(final String text) {
+        return text.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static final class Data {
+        private final Map<String, String> gamechangers = readCardList(ForgeConstants.COMMANDER_BRACKET_GAMECHANGERS_FILE);
+        private final Map<String, String> massLandDenial = readCardList(ForgeConstants.COMMANDER_BRACKET_MASS_LAND_DENIAL_FILE);
+        private final Map<String, String> extraTurns = readCardList(ForgeConstants.COMMANDER_BRACKET_EXTRA_TURNS_FILE);
+        private final Map<String, String> chainedExtraTurns = readCardList(ForgeConstants.COMMANDER_BRACKET_CHAINED_EXTRA_TURNS_FILE);
+        private final List<Combo> combos = readCombos();
+
+        private List<String> findCards(final Set<String> deckCards, final Map<String, String> source) {
+            final List<String> result = new ArrayList<>();
+            for (final String cardName : deckCards) {
+                final String match = source.get(normalize(cardName));
+                if (match != null) {
+                    result.add(match);
+                }
+            }
+            Collections.sort(result);
+            return result;
+        }
+
+        private List<Combo> findCombos(final Set<String> deckCards, final String category) {
+            final List<Combo> result = new ArrayList<>();
+            for (final Combo combo : combos) {
+                if (category.equalsIgnoreCase(combo.category)
+                        && deckCards.contains(combo.card1)
+                        && deckCards.contains(combo.card2)) {
+                    result.add(combo);
+                }
+            }
+            result.sort((a, b) -> a.toString().compareToIgnoreCase(b.toString()));
+            return result;
+        }
+
+        private static Map<String, String> readCardList(final String filename) {
+            final Map<String, String> result = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for (final String line : FileUtil.readFile(filename)) {
+                final String cardName = stripComment(line).trim();
+                if (!cardName.isEmpty()) {
+                    result.put(normalize(cardName), cardName);
+                }
+            }
+            return result;
+        }
+
+        private static List<Combo> readCombos() {
+            final List<Combo> result = new ArrayList<>();
+            for (final String line : FileUtil.readFile(ForgeConstants.COMMANDER_BRACKET_COMBOS_FILE)) {
+                final String comboLine = stripComment(line).trim();
+                if (comboLine.isEmpty()) {
+                    continue;
+                }
+                final String[] parts = comboLine.split("\\s*\\|\\s*");
+                if (parts.length >= 3) {
+                    result.add(new Combo(parts[0].trim(), parts[1].trim(), parts[2].trim()));
+                }
+            }
+            return result;
+        }
+
+        private static String stripComment(final String line) {
+            final int commentIndex = line.indexOf('#');
+            return commentIndex < 0 ? line : line.substring(0, commentIndex);
+        }
+    }
+
+    public record Combo(String category, String card1, String card2) {
+        @Override
+        public String toString() {
+            return card1 + " + " + card2;
+        }
+    }
+
+    /** bracket is the highest bracket any of the lists puts the deck in, and at least 1. */
+    public record Result(int bracket, List<String> gamechangers, List<String> massLandDenial, List<String> extraTurns,
+                         List<String> chainedExtraTurns, List<Combo> lateGameCombos, List<Combo> earlyGameCombos) {
+        private Result(final List<String> gamechangers, final List<String> massLandDenial,
+                       final List<String> extraTurns, final List<String> chainedExtraTurns,
+                       final List<Combo> lateGameCombos, final List<Combo> earlyGameCombos) {
+            this(IntStream.of(1, gamechangersBracket(gamechangers), massLandDenialBracket(massLandDenial), extraTurnsBracket(extraTurns),
+                    chainedExtraTurnsBracket(chainedExtraTurns), lateGameCombosBracket(lateGameCombos), earlyGameCombosBracket(earlyGameCombos)).max().getAsInt(),
+                    gamechangers, massLandDenial, extraTurns, chainedExtraTurns, lateGameCombos, earlyGameCombos);
+        }
+
+        private static Result empty() {
+            return new Result(Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
+                    Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+        }
+
+        public int getGamechangersBracket() {
+            return gamechangersBracket(gamechangers);
+        }
+
+        public int getMassLandDenialBracket() {
+            return massLandDenialBracket(massLandDenial);
+        }
+
+        public int getExtraTurnsBracket() {
+            return extraTurnsBracket(extraTurns);
+        }
+
+        public int getChainedExtraTurnsBracket() {
+            return chainedExtraTurnsBracket(chainedExtraTurns);
+        }
+
+        public int getLateGameCombosBracket() {
+            return lateGameCombosBracket(lateGameCombos);
+        }
+
+        public int getEarlyGameCombosBracket() {
+            return earlyGameCombosBracket(earlyGameCombos);
+        }
+
+        private static int gamechangersBracket(final List<String> gamechangers) {
+            return gamechangers.size() >= 4 ? 4 : gamechangers.isEmpty() ? 0 : 3;
+        }
+
+        private static int massLandDenialBracket(final List<String> massLandDenial) {
+            return massLandDenial.isEmpty() ? 0 : 4;
+        }
+
+        private static int extraTurnsBracket(final List<String> extraTurns) {
+            return extraTurns.size() >= 4 ? 4 : extraTurns.size() >= 3 ? 3 : extraTurns.size() >= 2 ? 2 : 0;
+        }
+
+        private static int chainedExtraTurnsBracket(final List<String> chainedExtraTurns) {
+            return chainedExtraTurns.isEmpty() ? 0 : 4;
+        }
+
+        private static int lateGameCombosBracket(final List<Combo> lateGameCombos) {
+            return lateGameCombos.isEmpty() ? 0 : 3;
+        }
+
+        private static int earlyGameCombosBracket(final List<Combo> earlyGameCombos) {
+            return earlyGameCombos.isEmpty() ? 0 : 4;
+        }
+
+        public String toExplanation() {
+            final StringBuilder sb = new StringBuilder();
+            sb.append(localizer.getMessage("lblCommanderBracketMinimum", bracket)).append("\n\n");
+            appendCards(sb, localizer.getMessage("lblCommanderBracketGameChangers"), gamechangers,
+                    gamechangers.size() >= 4 ? localizer.getMessage("lblCommanderBracketReasonGameChangersFour")
+                            : !gamechangers.isEmpty() ? localizer.getMessage("lblCommanderBracketReasonGameChangersOne")
+                            : null);
+            appendCards(sb, localizer.getMessage("lblCommanderBracketMassLandDenial"), massLandDenial,
+                    massLandDenial.isEmpty() ? null : localizer.getMessage("lblCommanderBracketReasonMassLandDenial"));
+            appendCards(sb, localizer.getMessage("lblCommanderBracketExtraTurns"), extraTurns,
+                    extraTurns.size() >= 4 ? localizer.getMessage("lblCommanderBracketReasonExtraTurnsFour")
+                            : extraTurns.size() >= 3 ? localizer.getMessage("lblCommanderBracketReasonExtraTurnsThree")
+                            : extraTurns.size() >= 2 ? localizer.getMessage("lblCommanderBracketReasonExtraTurnsTwo")
+                            : extraTurns.isEmpty() ? null : localizer.getMessage("lblCommanderBracketReasonExtraTurnsFew"));
+            appendCards(sb, localizer.getMessage("lblCommanderBracketChainedExtraTurns"), chainedExtraTurns,
+                    chainedExtraTurns.isEmpty() ? null : localizer.getMessage("lblCommanderBracketReasonChainedExtraTurn"));
+            appendCombos(sb, lateGameCombos, earlyGameCombos);
+            return sb.toString();
+        }
+
+        private static void appendCards(final StringBuilder sb, final String title, final List<String> cards, final String reason) {
+            sb.append(title).append("\n");
+            if (cards.isEmpty()) {
+                sb.append("  ").append(localizer.getMessage("lblNone")).append("\n");
+            }
+            else {
+                for (final String card : cards) {
+                    sb.append("  ").append(card).append("\n");
+                }
+            }
+            if (reason != null) {
+                sb.append("  ").append(reason).append("\n");
+            }
+            sb.append("\n");
+        }
+
+        private static void appendCombos(final StringBuilder sb, final List<Combo> lateGameCombos, final List<Combo> earlyGameCombos) {
+            sb.append(localizer.getMessage("lblCommanderBracketTwoCardCombos")).append("\n");
+            if (lateGameCombos.isEmpty() && earlyGameCombos.isEmpty()) {
+                sb.append("  ").append(localizer.getMessage("lblNone")).append("\n");
+            }
+            else {
+                for (final Combo combo : lateGameCombos) {
+                    sb.append("  ").append(localizer.getMessage("lblCommanderBracketLateGame")).append(": ").append(combo).append("\n");
+                }
+                for (final Combo combo : earlyGameCombos) {
+                    sb.append("  ").append(localizer.getMessage("lblCommanderBracketEarlyGame")).append(": ").append(combo).append("\n");
+                }
+                if (!lateGameCombos.isEmpty()) {
+                    sb.append("  ").append(localizer.getMessage("lblCommanderBracketReasonLateGameCombo")).append("\n");
+                }
+                if (!earlyGameCombos.isEmpty()) {
+                    sb.append("  ").append(localizer.getMessage("lblCommanderBracketReasonEarlyGameCombo")).append("\n");
+                }
+            }
+        }
+    }
+}

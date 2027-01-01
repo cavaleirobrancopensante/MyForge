@@ -1,0 +1,175 @@
+{
+  "width": 270,
+  "height": 480,
+  "yDown": true,
+  "elements": [
+    {
+      "type": "Image",
+      "name": "gamehud",
+      "anchor": "top,right",
+      "width": 75,
+      "height": 104,
+      "image": "ui/hud_portrait.png",
+      "x": 195,
+      "y": 0
+    },
+    {
+      "type": "Image",
+      "name": "map",
+      "anchor": "top,left",
+      "width": 80,
+      "height": 80,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "type": "Image",
+      "name": "mapborder",
+      "anchor": "top,left",
+      "image": "ui/minimap.png",
+      "width": 80,
+      "height": 80,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "type": "Image",
+      "name": "blank",
+      "anchor": "top,right",
+      "image": "ui/blank.png",
+      "width": 46,
+      "height": 46,
+      "x": 215,
+      "y": 10
+    },
+    {
+      "type": "Image",
+      "name": "avatar",
+      "anchor": "top,right",
+      "width": 46,
+      "height": 46,
+      "x": 215,
+      "y": 10
+    },
+    {
+      "type": "Image",
+      "name": "avatarborder",
+      "anchor": "top,right",
+      "image": "ui/avatarhud.png",
+      "width": 46,
+      "height": 46,
+      "x": 215,
+      "y": 10
+    },
+    {
+      "type": "TypingLabel",
+      "name": "keyCollection",
+      "anchor": "top,right",
+      "font": "default",
+      "width": 75,
+      "height": 96,
+      "x": 200,
+      "y": 5
+    },
+    {
+      "type": "TypingLabel",
+      "name": "lifePoints", 
+      "anchor": "top,right",
+      "width": 48,
+      "height": 3,
+      "x": 215,
+      "y": 62
+    },
+    {
+      "type": "TypingLabel",
+      "name": "shards",
+      "anchor": "top,right",
+      "font": "default",
+      "width": 48,
+      "height": 3,
+      "x": 215,
+      "y": 76
+    },
+    {
+      "type": "TypingLabel",
+      "name": "money",
+      "anchor": "top,right",
+      "font": "default",
+      "width": 48,
+      "height": 3,
+      "x": 215,
+      "y": 90
+    },
+    {
+      "type": "TextButton",
+      "name": "deck",
+      "anchor": "bottom",
+      "text": "[%120][+Deck]",
+      "width": 25,
+      "height": 25,
+      "x": 118,
+      "y": 450
+    }, 
+    {
+      "type": "TextButton",
+      "name": "inventory",
+      "anchor": "bottom",
+      "text": "[%120][+Item]",
+      "width": 25,
+      "height": 25,
+      "x": 143,
+      "y": 450
+    },
+    
+    {
+      "type": "TextButton",
+      "name": "logbook",
+      "anchor": "bottom",
+      "text": "[%120][+Logbook]",
+      "width": 25,
+      "height": 25,
+      "x": 168,
+      "y": 450
+    },
+    {
+      "type": "TextButton",
+      "name": "menu",
+      "anchor": "bottom",
+      "text": "[%120][+Menu]",
+      "width": 25,
+      "height": 25,
+      "x": 68,
+      "y": 450
+    },
+    {
+      "type": "TextButton",
+      "name": "openmap",
+      "anchor": "top,left",
+      "text": "[%80]tr(lblMap)",
+      "width": 80,
+      "height": 20,
+      "x": 0,
+      "y": 80
+    },
+	{
+      "type": "TextButton",
+      "name": "exittoworldmap",
+      "anchor": "bottom",
+      "text": "[%120][+ExitToWorldMap]",
+      "width": 25,
+      "height": 25,
+      "x": 193,
+      "y": 450
+    },
+    {
+      "type": "TextButton",
+      "name": "bookmark",
+      "anchor": "bottom",
+      "text": "[%120][+Bookmark]",
+      "width": 25,
+      "height": 25,
+      "x": 93,
+      "y": 450
+    }
+  ]
+}
