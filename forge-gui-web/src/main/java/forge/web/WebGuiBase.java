@@ -96,6 +96,10 @@ public final class WebGuiBase implements IGuiBase, IHasForgeLog {
 
     /** The working folder or the nearest parent that holds Forge's res folder, directly or in forge-gui. A git checkout runs from the repository or a module folder. */
     private static String resolveAssetsDir() {
+        final String given = System.getProperty("forge.assets");
+        if (given != null) {
+            return given;
+        }
         for (File dir = new File("").getAbsoluteFile(); dir != null; dir = dir.getParentFile()) {
             for (final File assets : new File[] {dir, new File(dir, "forge-gui")}) {
                 if (new File(assets, "res").isDirectory()) {

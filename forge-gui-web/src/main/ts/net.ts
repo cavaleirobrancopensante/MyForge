@@ -27,7 +27,9 @@ export function connect(onMessage: (msg: ServerMessage) => void, onStatus: (onli
   const open = () => {
     // A page served over https can only open a secure socket, because the browser blocks ws:// there as mixed content
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    socket = new WebSocket(`${scheme}//${location.host}/ws?client=${encodeURIComponent(id)}`);
+    // A page that holds Forge itself talks to it directly, through a stand-in for the socket (play/pages/boot.js)
+    const Socket = (window as { ForgeSocket?: typeof WebSocket }).ForgeSocket ?? WebSocket;
+    socket = new Socket(`${scheme}//${location.host}/ws?client=${encodeURIComponent(id)}`);
     socket.onopen = () => {
       retry = 250;
       everOpen = true;

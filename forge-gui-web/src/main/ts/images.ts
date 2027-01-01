@@ -14,7 +14,10 @@ const withArrivals = (src: string): string => {
 };
 
 const cardAddress = (key: string): string => `img?key=${encodeURIComponent(key)}`;
-const artAddress = (key: string): string => `/sleeveart?key=${encodeURIComponent(key)}`;
+/** The page's folder on its site: the top one for a server, and a folder of its own where the page holds Forge itself. */
+const folder = (): string => new URL('.', document.baseURI).pathname;
+// Used in stylesheets too, where an address is found from the stylesheet and not from the page, so it is given in full
+export const artAddress = (key: string): string => `${folder()}sleeveart?key=${encodeURIComponent(key)}`;
 
 export const imageUrl = (key: string): string => withArrivals(cardAddress(key));
 

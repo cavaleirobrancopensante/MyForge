@@ -2,6 +2,19 @@
 
 What is different in MyForge compared with Forge. Newest first. Every change to the game gets a number and an entry here.
 
+## 3. One link to play (1 January 2027)
+
+**What's new**
+- [cavaleirobrancopensante.github.io/MyForge](https://cavaleirobrancopensante.github.io/MyForge/) opens the game itself. It runs inside the page, with no server, no account and no Codespace.
+- Saves are kept in the browser. **My saves** downloads a copy or puts one back.
+
+**Changed for it**
+- The code that writes out a card's keywords was one very long method, which made the game stop when it ran in a page. It is now split up, with the same result.
+
+**Good to know**
+- Playing with friends and Adventure mode are not in this version, and there is no music.
+- Saves from the Codespace version cannot be brought over.
+
 ## 2. A tavern in the browser version (1 January 2027)
 
 **What's new**
@@ -39,7 +52,7 @@ What is different in MyForge compared with Forge. Newest first. Every change to 
 ## Ways to play
 
 - **Android (1 January 2027):** an app of our own, MyForge, which updates from this repository. See the README.
-- **Browser (1 January 2027):** everything except Adventure mode.
+- **Browser (1 January 2027):** one link, with everything except Adventure mode and playing with friends.
 
 ## Before the first change
 

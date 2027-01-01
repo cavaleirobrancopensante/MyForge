@@ -10,6 +10,7 @@ import forge.util.ImageUtil;
 import forge.util.ScryfallRateLimiter;
 import forge.util.TextUtil;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -24,6 +25,18 @@ import java.nio.file.StandardCopyOption;
  * arrive, because the browser decodes the picture itself, so neither desktop's ImageIO re-encoding nor mobile's FileHandle writing fits.
  */
 public final class WebImageFetcher extends ImageFetcher implements IHasForgeLog {
+    /** Gets the bytes at an address, or null when there are none. */
+    public interface Source {
+        byte[] get(String url) throws IOException;
+    }
+
+    /** Set when Forge runs inside a browser page, where only the page may fetch from other sites. */
+    private static volatile Source source;
+
+    public static void setSource(final Source value) {
+        source = value;
+    }
+
     @Override
     protected Runnable getDownloadTask(final String[] downloadUrls, final String destPath, final Runnable notifyObservers) {
         return () -> {
@@ -64,6 +77,11 @@ public final class WebImageFetcher extends ImageFetcher implements IHasForgeLog 
             return false;
         }
         ScryfallRateLimiter.acquire(url);
+        final Source given = source;
+        if (given != null) {
+            final byte[] bytes = given.get(url);
+            return bytes != null && bytes.length > 0 && save(new ByteArrayInputStream(bytes), path);
+        }
         final HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setRequestProperty("Accept", "*/*");
@@ -75,22 +93,26 @@ public final class WebImageFetcher extends ImageFetcher implements IHasForgeLog 
                 ScryfallRateLimiter.noteIfRateLimited(code, url, c.getHeaderField("Retry-After"));
                 return false;
             }
-            // Written to a temporary file first, so nothing reads a partial file
-            final Path tmp = Paths.get(path + ".tmp");
-            Files.createDirectories(tmp.getParent());
             try (InputStream in = c.getInputStream()) {
-                Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+                return save(in, path);
             }
-            if (Files.size(tmp) == 0) {
-                Files.delete(tmp);
-                return false;
-            }
-            final Path target = Paths.get(ImageUtil.isWebp(tmp.toFile()) ? ImageKeys.withExtension(path, ".webp") : path);
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-            return true;
         } finally {
             c.disconnect();
         }
+    }
+
+    private static boolean save(final InputStream in, final String path) throws IOException {
+        // Written to a temporary file first, so nothing reads a partial file
+        final Path tmp = Paths.get(path + ".tmp");
+        Files.createDirectories(tmp.getParent());
+        Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+        if (Files.size(tmp) == 0) {
+            Files.delete(tmp);
+            return false;
+        }
+        final Path target = Paths.get(ImageUtil.isWebp(tmp.toFile()) ? ImageKeys.withExtension(path, ".webp") : path);
+        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        return true;
     }
 
     /** Scryfall's pictures have a border, so they are saved under the .fullborder name that Forge looks for first. */

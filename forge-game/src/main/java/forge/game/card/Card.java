@@ -2466,7 +2466,45 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     }
 
     // convert a keyword list to the String that should be displayed in game
+    /** Keywords found by their whole text, and keywords found by how they begin. */
+    private record KeywordList(Set<String> whole, List<String> begins) { }
+
+    private static final KeywordList KW_TITLE_LINE = new KeywordList(Set.of(
+            "Suspend"), List.of(
+            "Morph", "Megamorph", "Multikicker", "Echo", "Disguise", "Reflect", "Mayhem", "Recover", "Sneak", "Squad", "Emerge",
+            "More Than Meets the Eye", "Level up", "Plot", "Impending"));
+    private static final KeywordList KW_TITLE = new KeywordList(Set.of(
+            "Provoke", "Ingest", "Unleash", "Living Weapon", "Myriad", "Exploit", "Changeling", "Delve", "Decayed", "Split second", "Sunburst",
+            "Riot", "Soulbond", "Retrace", "Double team", "Living metal", "Foretell", "Prismatic", "Ascend", "Umbra armor", "Battle cry", "Devoid",
+            "Daybound", "Nightbound", "Increment", "Choose a Background", "Compleated", "Space sculptor", "Doctor's companion", "Start your engines"), List.of(
+            "Modular", "Bloodthirst", "Dredge", "Fabricate", "Soulshift", "Bushido", "Saddle", "Tribute", "Absorb", "Graft", "Fading", "Vanishing:",
+            "Afterlife", "Hideaway", "Toxic", "Afflict", "Poisonous", "Rampage", "Renown", "Annihilator", "Ripple", "Ward"));
+    private static final KeywordList KW_PLAIN = new KeywordList(Set.of(
+            "Convoke", "Dethrone", "Fear", "Melee", "Improvise", "Shroud", "Banding", "Intimidate", "Evolve", "Exalted", "Extort", "Flanking",
+            "Horsemanship", "Infect", "Persist", "Phasing", "Shadow", "Skulk", "Undying", "Wither", "Bargain", "Mentor", "Training"), List.of());
+    private static final KeywordList KW_OWN_TEXT = new KeywordList(Set.of(
+            "Undaunted", "Schooling", "Prowess", "Ravenous", "For Mirrodin", "Job select", "Station"), List.of(
+            "Equip", "Fortify", "Unearth", "Scavenge", "Spectacle", "Evoke", "Bestow", "Surge", "Transmute", "Suspend", "Dash", "Disturb", "Cycling",
+            "TypeCycling", "Embalm", "Strive", "Escalate", "Eternalize", "Reinforce", "Outlast", "Champion", "Freerunning", "Prowl", "Amplify",
+            "Ninjutsu", "Chapter", "Transfigure", "Aura swap", "ETBReplacement", "Encore", "Mutate", "Dungeon", "StickerSheet", "Class", "Blitz",
+            "Web-slinging", "Specialize", "Firebending", "Craft", "Landwalk", "Visit", "Mobilize", "Warp", "Devour", "Affinity"));
+
+    private static boolean isOneOf(final String keyword, final KeywordList list) {
+        if (list.whole().contains(keyword)) {
+            return true;
+        }
+        for (final String begin : list.begins()) {
+            if (keyword.startsWith(begin)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String keywordsToText(final Collection<KeywordInterface> keywords) {
+        if (keywords.isEmpty()) {
+            return CardTranslation.translateMultipleDescriptionText("", this);
+        }
         final StringBuilder sb = new StringBuilder();
         final StringBuilder sbLong = new StringBuilder();
 
@@ -2474,316 +2512,7 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
 
         int i = 0;
         for (KeywordInterface inst : keywords) {
-            String keyword = inst.getOriginal();
-            try {
-                if (keyword.startsWith("etbCounter")) {
-                    final String[] p = keyword.split(":");
-                    final StringBuilder s = new StringBuilder();
-                    if (p.length > 4) {
-                        if (!"no desc".equals(p[4])) {
-                            s.append(p[4]);
-                        }
-                    } else {
-                        s.append(getName()).append(" enters with ");
-                        s.append(Lang.nounWithNumeralExceptOne(p[2],
-                                CounterType.getType(p[1]).getName().toLowerCase() + " counter"));
-                        s.append(" on it.");
-                    }
-                    sbLong.append(s).append("\r\n");
-                } else if (keyword.startsWith("DeckLimit")) {
-                    final String[] k = keyword.split(":");
-                    sbLong.append(k[2]).append("\r\n");
-                } else if (keyword.startsWith("Enchant") && inst instanceof KeywordWithType kwt) {
-                    String desc = kwt.getTypeDescription();
-                    sbLong.append("Enchant ").append(desc).append("\r\n");
-                } else if (keyword.startsWith("Morph") || keyword.startsWith("Megamorph")
-                        || keyword.startsWith("Multikicker") || keyword.startsWith("Echo")
-                        || keyword.startsWith("Disguise") || keyword.startsWith("Reflect")
-                        || keyword.startsWith("Mayhem") || keyword.startsWith("Recover")
-                        || keyword.startsWith("Sneak") || keyword.startsWith("Squad")
-                        || keyword.startsWith("Emerge") || keyword.startsWith("More Than Meets the Eye")
-                        || keyword.startsWith("Level up") || keyword.startsWith("Plot")
-                        || keyword.startsWith("Impending") || keyword.equals("Suspend")) {
-                    sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")");
-                    sbLong.append("\r\n");
-                } else if (keyword.startsWith("Escape") || keyword.startsWith("Foretell:")
-                        || keyword.startsWith("Madness:") || keyword.startsWith("Reconfigure")
-                        || keyword.startsWith("Miracle") || keyword.startsWith("Offspring")) {
-                    String[] k = keyword.split(":");
-                    sbLong.append(k[0]);
-                    if (k.length > 1) {
-                        final Cost mCost;
-                        if ("ManaCost".equals(k[1])) {
-                            ManaCost cost;
-                            if (keyword.startsWith("Miracle") && k.length > 2) {
-                                // TODO better handle 2 hybrid, these should not be reduced?
-                                ManaCostBeingPaid mcbp = new ManaCostBeingPaid(getManaCost());
-                                mcbp.decreaseGenericMana(Integer.valueOf(k[2]));
-                                cost = mcbp.toManaCost();
-                            } else {
-                                cost = getManaCost();
-                            }
-                            mCost = new Cost(cost, true);
-                        } else {
-                            mCost = new Cost(k[1], true);
-                        }
-                        if (mCost.isOnlyManaCost()) {
-                            sbLong.append(" ");
-                        } else {
-                            sbLong.append("—");
-                        }
-                        if (keyword.startsWith("Reconfigure") && k.length > 2) {
-                            final String[] altCost = new Cost(k[2], true).toString().split(" ");
-                            sbLong.append("—").append(altCost[0]).append(" ").append(mCost.toString()).append(" or ").append(altCost[1]);
-                        } else {
-                            sbLong.append(mCost.toString());
-                            if (!mCost.isOnlyManaCost()) {
-                                sbLong.append(".");
-                            }
-                            if (k.length > 3) {
-                                sbLong.append(". ").append(k[3]);
-                            }
-                        }
-                        sbLong.append(" (").append(inst.getReminderText()).append(")");
-                        sbLong.append("\r\n");
-                    }
-                } else if (keyword.startsWith("Cumulative upkeep")) {
-                    sbLong.append("Cumulative upkeep ");
-                    final String[] upkeepCostParams = keyword.split(":");
-                    sbLong.append(upkeepCostParams.length > 2 ? "— " + upkeepCostParams[2] : ManaCostParser.parse(upkeepCostParams[1]));
-                    sbLong.append("\r\n");
-                } else if (keyword.startsWith("AlternateAdditionalCost")) {
-                    final String[] costs = keyword.split(":", 2)[1].split(":");
-                    sbLong.append("As an additional cost to cast this spell, ");
-                    for (int n = 0; n < costs.length; n++) {
-                        final Cost cost = new Cost(costs[n], false);
-                        if (cost.isOnlyManaCost()) {
-                            sbLong.append(" pay ");
-                        }
-                        sbLong.append(StringUtils.uncapitalize(cost.toSimpleString()));
-                        sbLong.append(n + 1 == costs.length ? ".\r\n\r\n" : n + 2 == costs.length && costs.length > 2
-                                ? ", or " : n + 2 == costs.length ? " or " : ", ");
-                    }
-                } else if (keyword.startsWith("Kicker")) {
-                    sbLong.append(kickerDesc(keyword, inst.getReminderText())).append("\r\n");
-                } else if (keyword.startsWith("Trample:")) {
-                    sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")").append("\r\n");
-                } else if (keyword.startsWith("Hexproof:")) {
-                    final String[] k = keyword.split(":");
-                    sbLong.append(inst.getTitle());
-                    // skip reminder text for more complicated Hexproofs
-                    if (k.length <= 2 || !k[2].contains(" and ") && !k[2].contains("each")) {
-                        sbLong.append(" (").append(inst.getReminderText()).append(")");
-                    }
-                    sbLong.append("\r\n");
-                } else if (keyword.startsWith("Protection:")) {
-                    final String[] k = keyword.split(":");
-                    if (k.length > 2) {
-                        sbLong.append("Protection from ").append(k[2]);
-                    } else {
-                        sbLong.append(inst.getTitle());
-                    }
-                    sbLong.append("\r\n");
-                } else if (inst.getKeyword().equals(Keyword.COMPANION)) {
-                    sbLong.append("Companion — ");
-                    sbLong.append(((Companion)inst).getDescription());
-                } else if (keyword.startsWith("MayFlash")) {
-                    // Pseudo keywords, only print Reminder
-                    sbLong.append(inst.getReminderText()).append("\r\n");
-                } else if (keyword.equals("Provoke") || keyword.equals("Ingest") || keyword.equals("Unleash")
-                        || keyword.equals("Living Weapon") || keyword.equals("Myriad") || keyword.equals("Exploit")
-                        || keyword.equals("Changeling") || keyword.equals("Delve") || keyword.equals("Decayed")
-                        || keyword.equals("Split second") || keyword.equals("Sunburst") || keyword.equals("Riot")
-                        || keyword.equals("Soulbond") || keyword.equals("Retrace")
-                        || keyword.equals("Double team") || keyword.equals("Living metal")
-                        || keyword.equals("Foretell") || keyword.equals("Prismatic") // for the ones without cost
-                        || keyword.equals("Ascend") || keyword.equals("Umbra armor")
-                        || keyword.equals("Battle cry") || keyword.equals("Devoid")
-                        || keyword.equals("Daybound") || keyword.equals("Nightbound")
-                        || keyword.equals("Increment")
-                        || keyword.equals("Choose a Background") || keyword.equals("Compleated")
-                        || keyword.equals("Space sculptor") || keyword.equals("Doctor's companion")
-                        || keyword.equals("Start your engines") || keyword.startsWith("Modular")
-                        || keyword.startsWith("Bloodthirst") || keyword.startsWith("Dredge")
-                        || keyword.startsWith("Fabricate") || keyword.startsWith("Soulshift") || keyword.startsWith("Bushido")
-                        || keyword.startsWith("Saddle") || keyword.startsWith("Tribute") || keyword.startsWith("Absorb")
-                        || keyword.startsWith("Graft") || keyword.startsWith("Fading") || keyword.startsWith("Vanishing:")
-                        || keyword.startsWith("Afterlife") || keyword.startsWith("Hideaway") || keyword.startsWith("Toxic")
-                        || keyword.startsWith("Afflict") || keyword.startsWith ("Poisonous") || keyword.startsWith("Rampage")
-                        || keyword.startsWith("Renown") || keyword.startsWith("Annihilator") || keyword.startsWith("Ripple")
-                        || keyword.startsWith("Ward")) {
-                    sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Partner with:")) {
-                    final String[] k = keyword.split(":");
-                    sbLong.append("Partner with ").append(k[1]).append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Partner")) {
-                    sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Prototype")) {
-                    final String[] k = keyword.split(":");
-                    final Cost cost = new Cost(k[1], false);
-                    sbLong.append(k[0]).append(" ").append(cost.toSimpleString()).append(" ").append("[").append(k[2]);
-                    sbLong.append("/").append(k[3]).append("] ").append("(").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Crew")) {
-                    final String[] k = keyword.split(":");
-                    sbLong.append("Crew ").append(k[1]);
-                    if (k.length > 2) {
-                        if (k[2].contains("ActivationLimit$ 1")) {
-                            sbLong.append(". Activate only once each turn.");
-                        }
-                    }
-                    sbLong.append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Casualty")) {
-                    final String[] k = keyword.split(":");
-                    sbLong.append("Casualty ").append(k[1]);
-                    if (k.length >= 4) {
-                        sbLong.append(". ").append(k[3]);
-                    }
-                    sbLong.append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.equals("Gift")) {
-                    sbLong.append(keyword);
-                    Trigger trig = inst.getTriggers().stream().findFirst().orElse(null);
-                    if (trig != null && trig.getCardState().getFirstSpellAbilityWithFallback().hasAdditionalAbility("GiftAbility")) {
-                        sbLong.append(" ").append(trig.getCardState().getFirstSpellAbilityWithFallback().getAdditionalAbility("GiftAbility").getParam("GiftDescription"));
-                    }
-                    sbLong.append("\r\n");
-                } else if (keyword.startsWith("Starting intensity")) {
-                    sbLong.append(TextUtil.fastReplace(keyword, ":", " "));
-                } else if (keyword.contains("Haunt")) {
-                    sb.append("\r\nHaunt (").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Bands with other")) {
-                    final String[] k = keyword.split(":");
-                    String desc = k.length > 2 ? k[2] : CardType.getPluralType(k[1]);
-                    sbLong.append(k[0]).append(" ").append(desc).append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.equals("Convoke") || keyword.equals("Dethrone") || keyword.equals("Fear")
-                         || keyword.equals("Melee") || keyword.equals("Improvise") || keyword.equals("Shroud")
-                         || keyword.equals("Banding") || keyword.equals("Intimidate") || keyword.equals("Evolve")
-                         || keyword.equals("Exalted") || keyword.equals("Extort") || keyword.equals("Flanking")
-                         || keyword.equals("Horsemanship") || keyword.equals("Infect") || keyword.equals("Persist")
-                         || keyword.equals("Phasing") || keyword.equals("Shadow") || keyword.equals("Skulk")
-                         || keyword.equals("Undying") || keyword.equals("Wither") || keyword.equals("Bargain")
-                         || keyword.equals("Mentor") || keyword.equals("Training")) {
-                    if (sb.length() != 0) {
-                        sb.append("\r\n");
-                    }
-                    sb.append(keyword);
-                    if (!printedKW.contains(keyword)) {
-                        sb.append(" (").append(inst.getReminderText()).append(")");
-                        printedKW.add(keyword);
-                    }
-                } else if (keyword.equals("Cascade")) { // this could become a list for easy keywords that stack
-                    if (printedKW.contains(keyword)) {
-                        continue;
-                    }
-                    if (sb.length() != 0) {
-                        sb.append("\r\n");
-                    }
-
-                    StringBuilder descStr = new StringBuilder(keyword);
-                    int times = 0;
-                    for (KeywordInterface keyw : keywords) {
-                        String kw = keyw.getOriginal();
-                        if (kw.equals(keyword)) {
-                            descStr.append(times == 0 ? "" : ", " + StringUtils.uncapitalize(keyword));
-                            times++;
-                        }
-                    }
-                    sb.append(descStr).append(" ").append(" (").append(inst.getReminderText()).append(")");
-                    printedKW.add(keyword);
-                } else if (keyword.startsWith("Offering")) {
-                    String type = keyword.split(":")[1];
-                    if (sb.length() != 0) {
-                        sb.append("\r\n");
-                    }
-                    sbLong.append(type).append(" offering");
-                    sbLong.append(" (").append(inst.getReminderText()).append(")");
-                } else if (keyword.startsWith("Equip") || keyword.startsWith("Fortify")
-                        || keyword.startsWith("Unearth") || keyword.startsWith("Scavenge")
-                        || keyword.startsWith("Spectacle") || keyword.startsWith("Evoke")
-                        || keyword.startsWith("Bestow") || keyword.startsWith("Surge")
-                        || keyword.startsWith("Transmute") || keyword.startsWith("Suspend")
-                        || keyword.startsWith("Dash") || keyword.startsWith("Disturb")
-                        || keyword.equals("Undaunted") || keyword.equals("Schooling")
-                        || keyword.startsWith("Cycling") || keyword.startsWith("TypeCycling")
-                        || keyword.startsWith("Embalm") || keyword.equals("Prowess")
-                        || keyword.startsWith("Strive") || keyword.startsWith("Escalate")
-                        || keyword.startsWith("Eternalize") || keyword.startsWith("Reinforce") || keyword.startsWith("Outlast")
-                        || keyword.startsWith("Champion") || keyword.startsWith("Freerunning") || keyword.startsWith("Prowl")
-                        || keyword.startsWith("Amplify") || keyword.startsWith("Ninjutsu") || keyword.startsWith("Chapter")
-                        || keyword.startsWith("Transfigure") || keyword.startsWith("Aura swap") || keyword.startsWith("ETBReplacement")
-                        || keyword.startsWith("Encore") || keyword.startsWith("Mutate") || keyword.startsWith("Dungeon")
-                        || keyword.startsWith("StickerSheet")
-                        || keyword.startsWith("Class") || keyword.startsWith("Blitz") || keyword.startsWith("Web-slinging")
-                        || keyword.startsWith("Specialize") || keyword.equals("Ravenous") || keyword.startsWith("Firebending")
-                        || keyword.equals("For Mirrodin") || keyword.equals("Job select") || keyword.startsWith("Craft")
-                        || keyword.startsWith("Landwalk") || keyword.startsWith("Visit") || keyword.startsWith("Mobilize")
-                        || keyword.equals("Station") || keyword.startsWith("Warp") || keyword.startsWith("Devour")
-                        || keyword.startsWith("Affinity")) {
-                    // keyword parsing takes care of adding a proper description
-                } else if (keyword.equals("Read ahead")) {
-                    sb.append(Localizer.getInstance().getMessage("lblReadAhead")).append(" (").append(Localizer.getInstance().getMessage("lblReadAheadDesc"));
-                    sb.append(" ").append(Localizer.getInstance().getMessage("lblSagaFooter")).append(" ").append(TextUtil.toRoman(getFinalChapterNr())).append(".");
-                    sb.append(")").append("\r\n\r\n");
-                } else if (keyword.startsWith("Backup")) {
-                    if (printedKW.contains("Backup")) {
-                        continue;
-                    }
-                    boolean plural = false;
-
-                    StringBuilder descStr = new StringBuilder("Backup ");
-                    int times = 0;
-                    for (KeywordInterface keyw : keywords) {
-                        String kw = keyw.getOriginal();
-                        if (kw.startsWith("Backup")) {
-                            final String[] k = keyword.split(":");
-                            String magnitude = k[1];
-                            if (times == 0 && k[2].endsWith("s")) {
-                                plural = true;
-                            }
-                            descStr.append(times == 0 ? magnitude : ", backup " + magnitude);
-                            times++;
-                        }
-                    }
-                    sb.append(descStr).append(" ").append(" (");
-                    String remStr = inst.getReminderText();
-                    if (plural) {
-                        remStr = remStr.replace("ability", "abilities");
-                    }
-                    sb.append(remStr).append(times > 1 ? " Each backup ability triggers separately." : "").append(")");
-                    printedKW.add("Backup");
-                } else if (keyword.startsWith("MayEffectFromOpening")) {
-                    final String[] k = keyword.split(":");
-                    // need to get SpellDescription from Svar
-                    String desc = AbilityFactory.getMapParams(getSVar(k[1])).get("SpellDescription");
-                    sbLong.append(desc);
-                } else if (keyword.endsWith(".")) {
-                    sbLong.append(keyword).append("\r\n");
-                } else {
-                    if (keyword.contains("Strike")) {
-                        keyword = keyword.replace("Strike", "strike");
-                    }
-                    sb.append(i !=0 && sb.length() !=0 ? ", " : "");
-                    sb.append(i > 0 && sb.length() !=0 ? StringUtils.uncapitalize(keyword) : keyword);
-                }
-                if (sbLong.length() > 0) {
-                    sbLong.append("\r\n");
-                }
-
-                if (keyword.equals("Flash") || keyword.startsWith("Backup")) {
-                    sb.append("\r\n\r\n");
-                    i = 0;
-                } else {
-                    i++;
-                }
-            } catch (Exception e) {
-                String msg = "Card:keywordToText: crash in Keyword parsing";
-
-                Breadcrumb bread = new Breadcrumb(msg);
-                bread.setData("Card", this.getName());
-                bread.setData("Keyword", keyword);
-                Sentry.addBreadcrumb(bread);
-
-                throw new RuntimeException("Error in Card " + this.getName() + " with Keyword " + keyword, e);
-            }
+            i = keywordToText(inst, keywords, sb, sbLong, printedKW, i);
         }
         if (sb.length() > 0) {
             sb.append("\r\n");
@@ -2796,6 +2525,270 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
         }
         sb.append(sbLong);
         return CardTranslation.translateMultipleDescriptionText(sb.toString(), this);
+    }
+
+    /**
+     * Adds one keyword's text to sb or sbLong. i counts the keywords written since the last line break, and the new count is returned.
+     * It is apart from the loop, and the long lists of keywords are constants, because one method with all of it is too large for some
+     * Java runtimes to compile: the one that runs Forge in a web page stopped for good on it.
+     */
+    private int keywordToText(final KeywordInterface inst, final Collection<KeywordInterface> keywords, final StringBuilder sb, final StringBuilder sbLong,
+            final List<String> printedKW, int i) {
+        String keyword = inst.getOriginal();
+        try {
+            if (keyword.startsWith("etbCounter")) {
+                final String[] p = keyword.split(":");
+                final StringBuilder s = new StringBuilder();
+                if (p.length > 4) {
+                    if (!"no desc".equals(p[4])) {
+                        s.append(p[4]);
+                    }
+                } else {
+                    s.append(getName()).append(" enters with ");
+                    s.append(Lang.nounWithNumeralExceptOne(p[2],
+                            CounterType.getType(p[1]).getName().toLowerCase() + " counter"));
+                    s.append(" on it.");
+                }
+                sbLong.append(s).append("\r\n");
+            } else if (keyword.startsWith("DeckLimit")) {
+                final String[] k = keyword.split(":");
+                sbLong.append(k[2]).append("\r\n");
+            } else if (keyword.startsWith("Enchant") && inst instanceof KeywordWithType kwt) {
+                String desc = kwt.getTypeDescription();
+                sbLong.append("Enchant ").append(desc).append("\r\n");
+            } else if (isOneOf(keyword, KW_TITLE_LINE)) {
+                sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")");
+                sbLong.append("\r\n");
+            } else if (keyword.startsWith("Escape") || keyword.startsWith("Foretell:")
+                    || keyword.startsWith("Madness:") || keyword.startsWith("Reconfigure")
+                    || keyword.startsWith("Miracle") || keyword.startsWith("Offspring")) {
+                String[] k = keyword.split(":");
+                sbLong.append(k[0]);
+                if (k.length > 1) {
+                    final Cost mCost;
+                    if ("ManaCost".equals(k[1])) {
+                        ManaCost cost;
+                        if (keyword.startsWith("Miracle") && k.length > 2) {
+                            // TODO better handle 2 hybrid, these should not be reduced?
+                            ManaCostBeingPaid mcbp = new ManaCostBeingPaid(getManaCost());
+                            mcbp.decreaseGenericMana(Integer.valueOf(k[2]));
+                            cost = mcbp.toManaCost();
+                        } else {
+                            cost = getManaCost();
+                        }
+                        mCost = new Cost(cost, true);
+                    } else {
+                        mCost = new Cost(k[1], true);
+                    }
+                    if (mCost.isOnlyManaCost()) {
+                        sbLong.append(" ");
+                    } else {
+                        sbLong.append("—");
+                    }
+                    if (keyword.startsWith("Reconfigure") && k.length > 2) {
+                        final String[] altCost = new Cost(k[2], true).toString().split(" ");
+                        sbLong.append("—").append(altCost[0]).append(" ").append(mCost.toString()).append(" or ").append(altCost[1]);
+                    } else {
+                        sbLong.append(mCost.toString());
+                        if (!mCost.isOnlyManaCost()) {
+                            sbLong.append(".");
+                        }
+                        if (k.length > 3) {
+                            sbLong.append(". ").append(k[3]);
+                        }
+                    }
+                    sbLong.append(" (").append(inst.getReminderText()).append(")");
+                    sbLong.append("\r\n");
+                }
+            } else if (keyword.startsWith("Cumulative upkeep")) {
+                sbLong.append("Cumulative upkeep ");
+                final String[] upkeepCostParams = keyword.split(":");
+                sbLong.append(upkeepCostParams.length > 2 ? "— " + upkeepCostParams[2] : ManaCostParser.parse(upkeepCostParams[1]));
+                sbLong.append("\r\n");
+            } else if (keyword.startsWith("AlternateAdditionalCost")) {
+                final String[] costs = keyword.split(":", 2)[1].split(":");
+                sbLong.append("As an additional cost to cast this spell, ");
+                for (int n = 0; n < costs.length; n++) {
+                    final Cost cost = new Cost(costs[n], false);
+                    if (cost.isOnlyManaCost()) {
+                        sbLong.append(" pay ");
+                    }
+                    sbLong.append(StringUtils.uncapitalize(cost.toSimpleString()));
+                    sbLong.append(n + 1 == costs.length ? ".\r\n\r\n" : n + 2 == costs.length && costs.length > 2
+                            ? ", or " : n + 2 == costs.length ? " or " : ", ");
+                }
+            } else if (keyword.startsWith("Kicker")) {
+                sbLong.append(kickerDesc(keyword, inst.getReminderText())).append("\r\n");
+            } else if (keyword.startsWith("Trample:")) {
+                sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")").append("\r\n");
+            } else if (keyword.startsWith("Hexproof:")) {
+                final String[] k = keyword.split(":");
+                sbLong.append(inst.getTitle());
+                // skip reminder text for more complicated Hexproofs
+                if (k.length <= 2 || !k[2].contains(" and ") && !k[2].contains("each")) {
+                    sbLong.append(" (").append(inst.getReminderText()).append(")");
+                }
+                sbLong.append("\r\n");
+            } else if (keyword.startsWith("Protection:")) {
+                final String[] k = keyword.split(":");
+                if (k.length > 2) {
+                    sbLong.append("Protection from ").append(k[2]);
+                } else {
+                    sbLong.append(inst.getTitle());
+                }
+                sbLong.append("\r\n");
+            } else if (inst.getKeyword().equals(Keyword.COMPANION)) {
+                sbLong.append("Companion — ");
+                sbLong.append(((Companion)inst).getDescription());
+            } else if (keyword.startsWith("MayFlash")) {
+                // Pseudo keywords, only print Reminder
+                sbLong.append(inst.getReminderText()).append("\r\n");
+            } else if (isOneOf(keyword, KW_TITLE)) {
+                sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")");
+            } else if (keyword.startsWith("Partner with:")) {
+                final String[] k = keyword.split(":");
+                sbLong.append("Partner with ").append(k[1]).append(" (").append(inst.getReminderText()).append(")");
+            } else if (keyword.startsWith("Partner")) {
+                sbLong.append(inst.getTitle()).append(" (").append(inst.getReminderText()).append(")");
+            } else if (keyword.startsWith("Prototype")) {
+                final String[] k = keyword.split(":");
+                final Cost cost = new Cost(k[1], false);
+                sbLong.append(k[0]).append(" ").append(cost.toSimpleString()).append(" ").append("[").append(k[2]);
+                sbLong.append("/").append(k[3]).append("] ").append("(").append(inst.getReminderText()).append(")");
+            } else if (keyword.startsWith("Crew")) {
+                final String[] k = keyword.split(":");
+                sbLong.append("Crew ").append(k[1]);
+                if (k.length > 2) {
+                    if (k[2].contains("ActivationLimit$ 1")) {
+                        sbLong.append(". Activate only once each turn.");
+                    }
+                }
+                sbLong.append(" (").append(inst.getReminderText()).append(")");
+            } else if (keyword.startsWith("Casualty")) {
+                final String[] k = keyword.split(":");
+                sbLong.append("Casualty ").append(k[1]);
+                if (k.length >= 4) {
+                    sbLong.append(". ").append(k[3]);
+                }
+                sbLong.append(" (").append(inst.getReminderText()).append(")");
+            } else if (keyword.equals("Gift")) {
+                sbLong.append(keyword);
+                Trigger trig = inst.getTriggers().stream().findFirst().orElse(null);
+                if (trig != null && trig.getCardState().getFirstSpellAbilityWithFallback().hasAdditionalAbility("GiftAbility")) {
+                    sbLong.append(" ").append(trig.getCardState().getFirstSpellAbilityWithFallback().getAdditionalAbility("GiftAbility").getParam("GiftDescription"));
+                }
+                sbLong.append("\r\n");
+            } else if (keyword.startsWith("Starting intensity")) {
+                sbLong.append(TextUtil.fastReplace(keyword, ":", " "));
+            } else if (keyword.contains("Haunt")) {
+                sb.append("\r\nHaunt (").append(inst.getReminderText()).append(")");
+            } else if (keyword.startsWith("Bands with other")) {
+                final String[] k = keyword.split(":");
+                String desc = k.length > 2 ? k[2] : CardType.getPluralType(k[1]);
+                sbLong.append(k[0]).append(" ").append(desc).append(" (").append(inst.getReminderText()).append(")");
+            } else if (isOneOf(keyword, KW_PLAIN)) {
+                if (sb.length() != 0) {
+                    sb.append("\r\n");
+                }
+                sb.append(keyword);
+                if (!printedKW.contains(keyword)) {
+                    sb.append(" (").append(inst.getReminderText()).append(")");
+                    printedKW.add(keyword);
+                }
+            } else if (keyword.equals("Cascade")) { // this could become a list for easy keywords that stack
+                if (printedKW.contains(keyword)) {
+                    return i;
+                }
+                if (sb.length() != 0) {
+                    sb.append("\r\n");
+                }
+
+                StringBuilder descStr = new StringBuilder(keyword);
+                int times = 0;
+                for (KeywordInterface keyw : keywords) {
+                    String kw = keyw.getOriginal();
+                    if (kw.equals(keyword)) {
+                        descStr.append(times == 0 ? "" : ", " + StringUtils.uncapitalize(keyword));
+                        times++;
+                    }
+                }
+                sb.append(descStr).append(" ").append(" (").append(inst.getReminderText()).append(")");
+                printedKW.add(keyword);
+            } else if (keyword.startsWith("Offering")) {
+                String type = keyword.split(":")[1];
+                if (sb.length() != 0) {
+                    sb.append("\r\n");
+                }
+                sbLong.append(type).append(" offering");
+                sbLong.append(" (").append(inst.getReminderText()).append(")");
+            } else if (isOneOf(keyword, KW_OWN_TEXT)) {
+                // keyword parsing takes care of adding a proper description
+            } else if (keyword.equals("Read ahead")) {
+                sb.append(Localizer.getInstance().getMessage("lblReadAhead")).append(" (").append(Localizer.getInstance().getMessage("lblReadAheadDesc"));
+                sb.append(" ").append(Localizer.getInstance().getMessage("lblSagaFooter")).append(" ").append(TextUtil.toRoman(getFinalChapterNr())).append(".");
+                sb.append(")").append("\r\n\r\n");
+            } else if (keyword.startsWith("Backup")) {
+                if (printedKW.contains("Backup")) {
+                    return i;
+                }
+                boolean plural = false;
+
+                StringBuilder descStr = new StringBuilder("Backup ");
+                int times = 0;
+                for (KeywordInterface keyw : keywords) {
+                    String kw = keyw.getOriginal();
+                    if (kw.startsWith("Backup")) {
+                        final String[] k = keyword.split(":");
+                        String magnitude = k[1];
+                        if (times == 0 && k[2].endsWith("s")) {
+                            plural = true;
+                        }
+                        descStr.append(times == 0 ? magnitude : ", backup " + magnitude);
+                        times++;
+                    }
+                }
+                sb.append(descStr).append(" ").append(" (");
+                String remStr = inst.getReminderText();
+                if (plural) {
+                    remStr = remStr.replace("ability", "abilities");
+                }
+                sb.append(remStr).append(times > 1 ? " Each backup ability triggers separately." : "").append(")");
+                printedKW.add("Backup");
+            } else if (keyword.startsWith("MayEffectFromOpening")) {
+                final String[] k = keyword.split(":");
+                // need to get SpellDescription from Svar
+                String desc = AbilityFactory.getMapParams(getSVar(k[1])).get("SpellDescription");
+                sbLong.append(desc);
+            } else if (keyword.endsWith(".")) {
+                sbLong.append(keyword).append("\r\n");
+            } else {
+                if (keyword.contains("Strike")) {
+                    keyword = keyword.replace("Strike", "strike");
+                }
+                sb.append(i !=0 && sb.length() !=0 ? ", " : "");
+                sb.append(i > 0 && sb.length() !=0 ? StringUtils.uncapitalize(keyword) : keyword);
+            }
+            if (sbLong.length() > 0) {
+                sbLong.append("\r\n");
+            }
+
+            if (keyword.equals("Flash") || keyword.startsWith("Backup")) {
+                sb.append("\r\n\r\n");
+                i = 0;
+            } else {
+                i++;
+            }
+        } catch (Exception e) {
+            String msg = "Card:keywordToText: crash in Keyword parsing";
+
+            Breadcrumb bread = new Breadcrumb(msg);
+            bread.setData("Card", this.getName());
+            bread.setData("Keyword", keyword);
+            Sentry.addBreadcrumb(bread);
+
+            throw new RuntimeException("Error in Card " + this.getName() + " with Keyword " + keyword, e);
+        }
+        return i;
     }
 
     private String kickerDesc(String keyword, String remText) {

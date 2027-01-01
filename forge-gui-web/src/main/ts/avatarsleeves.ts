@@ -1,5 +1,6 @@
 // The URLs of avatar and sleeve images, for players and for the lobby's pickers
 
+import { artAddress } from './images';
 import type { PlayerView } from './protocol';
 
 // Avatars and sleeves are numbered cells of the skin's sprite sheets. Desktop stores the same numbers
@@ -8,7 +9,7 @@ export const sleeveUrl = (index: number): string => `sleeve?i=${index}`;
 
 // A missing index means 0, because packets omit default values. -1 means none. A card-art avatar takes priority over the sprite
 export function playerAvatarUrl(player: PlayerView): string {
-  if (player.AvatarCardImageKey) return `/sleeveart?key=${encodeURIComponent(player.AvatarCardImageKey)}`;
+  if (player.AvatarCardImageKey) return artAddress(player.AvatarCardImageKey);
   const index = player.AvatarIndex ?? 0;
   return index >= 0 ? avatarUrl(index) : '';
 }

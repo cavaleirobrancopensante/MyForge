@@ -31,6 +31,7 @@ import java.util.concurrent.Executor;
  */
 final class DrawPrefetch {
     private static final Executor WORK = WebGuiBase.worker("DrawPrefetch");
+    private static final boolean PAGE = Boolean.getBoolean("forge.page");
     private static final Set<Game> WATCHED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private final Game game;
@@ -43,7 +44,8 @@ final class DrawPrefetch {
 
     /** Starts watching a game's libraries. A game already watched is left as it is. */
     static void watch(final Game game) {
-        if (game != null && WATCHED.add(game)) {
+        // In a browser page every thread shares one processor, so fetching ahead would only hold the game up
+        if (!PAGE && game != null && WATCHED.add(game)) {
             game.subscribeToEvents(new DrawPrefetch(game));
         }
     }
