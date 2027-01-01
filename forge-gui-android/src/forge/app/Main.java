@@ -838,6 +838,12 @@ public class Main extends AndroidApplication {
             return new GitLogs().getLatestReleaseTag(releaseAtom);
         }
 
+        /** An app built under another name has its own provider, because two apps cannot share one (fix-provider-authorities in pom.xml). */
+        private String fileProviderAuthority() {
+            final String name = getContext().getPackageName();
+            return RES_PKG_FALLBACK.equals(name) ? "com.mydomain.publicfileprovider" : name + ".publicfileprovider";
+        }
+
         @Override
         public boolean openFile(String filename) {
             try {
@@ -852,7 +858,7 @@ public class Main extends AndroidApplication {
                     return true;
                 } else {
                     Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-                    intent.setData(PublicFileProvider.getUriForFile(getContext(), "com.mydomain.publicfileprovider", new File(filename)));
+                    intent.setData(PublicFileProvider.getUriForFile(getContext(), fileProviderAuthority(), new File(filename)));
                     intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(intent);
                     return true;

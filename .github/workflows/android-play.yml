@@ -1,0 +1,58 @@
+name: Android version
+
+# Builds the MyForge app for Android, which installs beside Forge's own, and publishes it with its game files.
+# The app looks for its updates in the same release.
+on:
+  push:
+    branches: [main]
+    paths: ['**/*.java', '**/pom.xml', 'forge-gui/res/**', 'forge-gui-android/**', '.github/scripts/android-assets.sh', '.github/workflows/android-play.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: android-play
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+      - name: Install the Android build tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0" "platform-tools" "platforms;android-36" > /dev/null
+      - name: Build the app
+        run: |
+          # Crashes of a changed game are not for Forge's developers
+          sed -i 's|\(io.sentry.dsn" android:value="\)[^"]*|\1|' forge-gui-android/src/main/AndroidManifest.xml
+          mvn -B -q install -Dmaven.test.skip=true
+          mvn -B -P android-dev-build verify -pl forge-gui-android -am -Dmaven.test.skip=true \
+            -Dandroid.sdk.path="$ANDROID_HOME" -Dandroid.buildToolsVersion=36.0.0 \
+            -Dapp.id.dev=forge.app.myforge -Dapp.label=MyForge -Dapp.version.suffix=-r${{ github.run_number }}
+      - name: Pack the game files
+        run: |
+          apk=$(ls forge-gui-android/target/*debugSigned.apk)
+          version=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -E "^package|application-label:|native-code"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | head -3
+          bash .github/scripts/android-assets.sh "$version" upload
+          cp "$apk" "upload/forge-android-$version-signed-aligned.apk"
+          cp "$apk" upload/MyForge.apk
+          printf %s "$version" > upload/version.txt
+          ls -l upload
+      - name: Publish
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --prerelease --target "$GITHUB_SHA" --title "MyForge for Android" --notes "starting"
+          old=$(gh release view android-latest --json assets --jq '.assets[].name' | grep '^forge-android-' || true)
+          # The version and date come last, because the app offers the update once it sees them
+          gh release upload android-latest upload/*.zip upload/*.gz upload/*.apk --clobber
+          gh release upload android-latest upload/version.txt upload/build.txt --clobber
+          for f in $old; do [ -e "upload/$f" ] || gh release delete-asset android-latest "$f" -y; done
+          gh release edit android-latest --notes "To install, download **MyForge.apk** on your phone and open it. It sits beside the official Forge and keeps its own saves. The other files are the game data that the app downloads by itself. Built from commit $GITHUB_SHA. Source: this repository, GPL-3.0."

@@ -12,7 +12,6 @@ import com.badlogic.gdx.files.FileHandle;
 import forge.download.Launcher;
 import forge.gui.GuiBase;
 import forge.util.BuildInfo;
-import forge.util.DateUtil;
 import org.apache.commons.lang3.StringUtils;
 
 import com.badlogic.gdx.Gdx;
@@ -35,6 +34,8 @@ import static forge.localinstance.properties.ForgeConstants.DEFAULT_SKINS_DIR;
 import static forge.localinstance.properties.ForgeConstants.GITHUB_COMMITS_ATOM;
 import static forge.localinstance.properties.ForgeConstants.GITHUB_FORGE_URL;
 import static forge.localinstance.properties.ForgeConstants.GITHUB_RELEASES_ATOM;
+import static forge.localinstance.properties.ForgeConstants.MYFORGE_ANDROID_URL;
+import static forge.localinstance.properties.ForgeConstants.MYFORGE_URL;
 import static forge.localinstance.properties.ForgeConstants.RELEASE_URL;
 import static forge.localinstance.properties.ForgeConstants.RES_DIR;
 
@@ -54,11 +55,11 @@ public class AssetsDownloader {
             }
         }
 
-        final String packageSize = GuiBase.isAndroid() ? "160MB" : "270MB";
-        final String apkSize = "12MB";
+        final String packageSize = GuiBase.isAndroid() ? "190MB" : "270MB";
+        final String apkSize = "30MB";
 
         final boolean isSnapshots = versionString.contains("SNAPSHOT");
-        final String snapsURL = GITHUB_SNAPSHOT_URL;
+        final String snapsURL = GuiBase.isAndroid() ? MYFORGE_ANDROID_URL : GITHUB_SNAPSHOT_URL;
         // desktop and mobile-dev share the same package
         final String guiChannel = GuiBase.isAndroid() ? "forge/forge-gui-android/" : "forge/forge-gui-desktop/";
         final String releaseURL = RELEASE_URL +  guiChannel;
@@ -104,8 +105,8 @@ public class AssetsDownloader {
                         if (buildTxtFileHandle.exists()) {
                             buildTimeStamp = format.parse(buildTxtFileHandle.readString());
                             buildDate = buildTimeStamp.toString();
-                            // if morethan 23 hours the difference, then allow to update..
-                            verifyUpdatable = DateUtil.getElapsedHours(buildTimeStamp, snapsTimestamp) > 23;
+                            // MyForge can have several builds a day, so any later one is offered
+                            verifyUpdatable = snapsTimestamp.after(buildTimeStamp);
                         } else {
                             //fallback to old version comparison
                             verifyUpdatable = !StringUtils.isEmpty(version) && !versionString.equals(version);
@@ -125,7 +126,7 @@ public class AssetsDownloader {
                         message += " If so, you may want to connect to wifi first. The download is around " + (GuiBase.isAndroid() ? apkSize : packageSize) + ".";
                     }
                     if (isSnapshots) // this is for snaps initial info
-                        message += Forge.getDeviceAdapter().getLatestChanges(GITHUB_COMMITS_ATOM, buildTimeStamp, snapsTimestamp);
+                        message += Forge.getDeviceAdapter().getLatestChanges(GuiBase.isAndroid() ? MYFORGE_URL + "commits/main.atom" : GITHUB_COMMITS_ATOM, buildTimeStamp, snapsTimestamp);
                     //failed to grab latest github tag
                     if (!isSnapshots && releaseTag.isEmpty()) {
                         if (!GuiBase.isAndroid())
@@ -236,7 +237,9 @@ public class AssetsDownloader {
                 new HttpSource(assetBaseURL, Proxy.NO_PROXY), path -> path.startsWith("res/"));
         final IncrementalUpdater.Progress progress = splashProgress();
         IncrementalUpdater.Plan plan = null;
-        if (connectedToInternet) {
+        //a first install needs every file, and one archive is far quicker than tens of thousands of files one by one
+        final boolean firstInstall = !advBG.exists() && !updater.wasInterrupted();
+        if (connectedToInternet && !firstInstall) {
             try {
                 //the desktop clients share this manifest
                 plan = updater.plan(updater.fetchManifest().only(e -> !ReleaseModules.CLIENTS_ARCHIVE.equals(e.archive())),
