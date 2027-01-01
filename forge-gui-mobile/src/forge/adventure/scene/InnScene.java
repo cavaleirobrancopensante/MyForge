@@ -200,7 +200,9 @@ public class InnScene extends UIScene {
     private static void createLocalEvent(int slot) {
         AdventureEventController controller = AdventureEventController.instance();
         AdventureEventData created = controller.createEvent(localPointOfInterestId, slot, localEvents());
-        if (created != null)
+        if (created == null)
+            controller.leaveEmptyToday(localPointOfInterestId, slot);
+        else
             controller.initializeEvent(created, localPointOfInterestId, localObjectId, slot, changes);
     }
 
