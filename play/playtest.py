@@ -73,21 +73,28 @@ def main():
     wait_ready()
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for tag, view in (('desktop', {'width': 1280, 'height': 800}), ('phone', {'width': 390, 'height': 844})):
-            context = browser.new_context(viewport=view, is_mobile=tag == 'phone', has_touch=tag == 'phone')
-            page = context.new_page()
-            page.on('pageerror', lambda e: print('PAGE ERROR', e))
-            enter(page, 'Tester')
-            page.wait_for_timeout(1500)
-            shot(page, tag + '-menu')
-            assert page.locator('#myforge-saves').is_visible(), 'The My saves button is missing from the menu'
-            play_match(page, tag)
-            assert not page.locator('#myforge-saves').is_visible(), 'The My saves button covers the match'
-            context.close()
-            time.sleep(30)  # the host's seat frees itself after 20 seconds, so a player can move to another device
-            if tag == 'desktop' and os.environ.get('ONE'):
-                break
+        pc = browser.new_context(viewport={'width': 1280, 'height': 800}).new_page()
+        pc.on('pageerror', lambda e: sys.exit(f'PAGE ERROR {e}'))
+        enter(pc, 'Tester')
+        pc.wait_for_timeout(1500)
+        shot(pc, 'desktop-menu')
+        assert pc.locator('#myforge-saves').is_visible(), 'The My saves button is missing from the menu'
+        play_match(pc, 'desktop')
+        assert not pc.locator('#myforge-saves').is_visible(), 'The My saves button covers the match'
+
+        # The same player moves to a phone in the middle of the match
+        phone = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True).new_page()
+        phone.goto(URL)
+        phone.locator('#match').wait_for(timeout=30000)
+        phone.wait_for_timeout(8000)
+        shot(phone, 'phone-match')
+        print('phone MATCH', re.sub(r'\s+', ' ', phone.locator('body').inner_text())[:500])
+
         saves(browser)
+        phone.reload()
+        enter(phone, 'Tester')
+        phone.wait_for_timeout(2000)
+        shot(phone, 'phone-menu')
         browser.close()
 
 

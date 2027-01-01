@@ -19,6 +19,7 @@ const USER = path.join(DATA, 'saves');
 const CACHE = path.join(DATA, 'cache');
 const BACKUPS = path.join(DATA, 'backups');
 const PREFS = path.join(USER, 'preferences', 'server.preferences');
+const OWNER = 'myforge-owner';
 const MAX_UPLOAD = 200 * 1024 * 1024;
 const PUBLIC_HOST = process.env.CODESPACE_NAME
   ? `${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || 'app.github.dev'}` : null;
@@ -236,7 +237,9 @@ server.on('upgrade', (req, client, head) => {
   if (!game || !ownPage(req)) return client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
   const up = net.connect(FORGE_PORT, '127.0.0.1', () => {
     const headers = Object.entries(forgeHeaders(req)).map(([k, v]) => `${k}: ${v}`).join('\r\n');
-    up.write(`GET ${req.url} HTTP/1.1\r\n${headers}\r\n\r\n`);
+    // The link is private to one person, so every device of theirs is the same player. A match begun on a PC goes on
+    // where it was on a phone, and the page left behind steps aside, as Forge does for a second tab
+    up.write(`GET /ws?client=${OWNER} HTTP/1.1\r\n${headers}\r\n\r\n`);
     if (head.length) up.write(head);
     up.pipe(client);
     client.pipe(up);
