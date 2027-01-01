@@ -13,6 +13,8 @@ jobs:
       - run: pip install -q playwright && playwright install --with-deps chromium >/dev/null
       - env: {SHOTS_IN_LOG: '1'}
         run: |
-          MYFORGE_JAR="$PWD/forge-web.jar" MYFORGE_DATA="$RUNNER_TEMP/data" node play/server.mjs &
+          export MYFORGE_JAR="$PWD/forge-web.jar" MYFORGE_DATA="$RUNNER_TEMP/data" CODESPACE_NAME=zed
+          node play/server.mjs &
           python play/playtest.py || X=1
-          tail -40 "$RUNNER_TEMP/data/forge.log"; find "$RUNNER_TEMP/data" -maxdepth 3 | head -40; exit ${X:-0}
+          for o in https://zed-8080.app.github.dev http://localhost:8080 https://evil.example; do for h in localhost:8080 zed-8080.app.github.dev; do echo "ORIGIN $o HOST $h: $(curl -s -m 3 -i -H "Host: $h" -H "Origin: $o" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' 'http://localhost:8080/ws?client=abc' | head -1)"; done; done
+          tail -15 "$RUNNER_TEMP/data/forge.log"; find "$RUNNER_TEMP/data" -maxdepth 3 | head -3; exit ${X:-0}

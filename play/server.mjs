@@ -124,7 +124,7 @@ catch{note.textContent='The upload did not finish. Your saves were not changed.'
 </script>`);
 
 /** A way to the Saves page from the game's menu. It hides during a match and in the deck editor, where it would cover cards. */
-const BUTTON = `<a id="myforge-saves" href="/myforge/saves" hidden style="position:fixed;right:12px;bottom:12px;z-index:50;padding:10px 14px;border:1px solid #46506a;border-radius:8px;background:#232b3b;color:#fff;font:15px system-ui,sans-serif;text-decoration:none">My saves</a>
+const BUTTON = `<a id="myforge-saves" href="/myforge/saves" hidden style="position:fixed;left:12px;bottom:12px;z-index:50;padding:10px 14px;border:1px solid #46506a;border-radius:8px;background:#232b3b;color:#fff;font:15px system-ui,sans-serif;text-decoration:none">My saves</a>
 <script>(()=>{const a=document.getElementById('myforge-saves'),m=document.getElementById('menu');const f=()=>{a.hidden=!m||m.hidden};f();if(m)new MutationObserver(f).observe(m,{attributes:true,attributeFilter:['hidden']});})()</script>`;
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -132,7 +132,7 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 function snapshot() {
   const file = path.join(BACKUPS, `saves-${stamp()}.tgz`);
   // A file can change while it is read, which tar reports as 1. The copy is still good
-  const r = spawnSync('tar', ['-czf', file, '--exclude=./preferences/server.preferences', '--exclude=*.log', '-C', USER, '.']);
+  const r = spawnSync('tar', ['-czf', file, '--exclude=./preferences/server.preferences', '--exclude=*.log', '--exclude=./networklogs', '-C', USER, '.']);
   if (r.status > 1) throw new Error(String(r.stderr));
   for (const old of fs.readdirSync(BACKUPS).sort().slice(0, -10)) fs.rmSync(path.join(BACKUPS, old));
   return file;
