@@ -9,11 +9,13 @@ What is different in MyForge compared with Forge. Newest first. Every change to 
 - The events in one tavern are always different. Where the world has enough sets, no two are about the same set, and the game tries to mix Draft, Sealed and Jumpstart.
 - You can join more than one. Finishing one leaves the others as they are, and its place gets a new event after a day or two.
 - The map lists all of a town's events.
+- Because taverns mix their events, Sealed comes up more often than before.
 
 **Fixed**
 - After 10 wins, a town used to offer the same type of event for months. The type now changes from day to day.
 
 **Good to know**
+- A world with only one set, such as Crystal Kingdoms, offers two events: a Draft and a Sealed Deck.
 - Works with old saves. An event you already had stays.
 - This is in Adventure mode, which the browser version does not have.
 - To change the number of events, set `eventsPerInn` in a world's `config.json`.
