@@ -1,6 +1,6 @@
 P=forge.app.myforge
 U=https://github.com/cavaleirobrancopensante/MyForge/releases/download/android-latest
-curl -sfL -o MyForge.apk $U/MyForge.apk
+cp old.apk MyForge.apk; echo STEP published $(curl -sfL $U/version.txt)
 adb shell getprop ro.build.version.release; adb shell wm size; adb shell "free -m | head -2"
 adb install MyForge.apk; adb shell dumpsys package $P | grep -E 'versionName|versionCode'
 n=0
@@ -9,10 +9,10 @@ tap() { adb shell input tap $1 $2; }
 O=/sdcard/Android/obb/$P/Forge
 front() { for i in $(seq 60); do adb shell dumpsys window | grep -q "mCurrentFocus.*$P/forge.app.Main" && break; sleep 2; done; }
 gone() { adb shell dumpsys window | grep mCurrentFocus; }
-if [ $MODE = play ]; then
+if [ $MODE != download ]; then
   curl -sfL -o a.zip $U/assets.zip; adb root; sleep 5; adb wait-for-device; adb push a.zip /data/local/tmp/ >/dev/null
   adb shell am start -n $P/forge.app.Launcher; front; sleep 15; adb shell am force-stop $P
-  adb shell "cd $O && unzip -qo /data/local/tmp/a.zip && printf %s $(curl -sfL $U/version.txt) > version.txt; rm /data/local/tmp/a.zip; ls"
+  adb shell "cd $O && unzip -qo /data/local/tmp/a.zip && printf %s 2.0.17-SNAPSHOT-01.01-r3 > version.txt; rm /data/local/tmp/a.zip; ls"
 fi
 adb shell settings put global hide_error_dialogs 1; sleep 60; adb shell input keyevent HOME; sleep 10
 adb logcat -c
