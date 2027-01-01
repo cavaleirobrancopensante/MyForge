@@ -2,7 +2,8 @@
 # Gets the newest MyForge web build and starts it. Codespaces runs this each time it opens.
 cd "$(dirname "$0")/.." || exit 1
 export MYFORGE_DATA="${MYFORGE_DATA:-$(dirname "$PWD")/myforge-data}"
-mkdir -p "$MYFORGE_DATA"
+# The folder beside the repository outlives a rebuild of the Codespace. Some images let only root make it
+mkdir -p "$MYFORGE_DATA" 2>/dev/null || { sudo mkdir -p "$MYFORGE_DATA" && sudo chown "$(id -u):$(id -g)" "$MYFORGE_DATA"; }
 LOG="$MYFORGE_DATA/play.log"
 JAR="$MYFORGE_DATA/forge-web.jar"
 PORT="${PORT:-8080}"

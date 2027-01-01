@@ -5,16 +5,18 @@ jobs:
   t:
     runs-on: ubuntu-latest
     steps:
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc; df -h / | tail -1
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
-        with: {distribution: temurin, java-version: '17'}
       - uses: actions/download-artifact@v6
-        with: {name: forge-web, run-id: 53124557819, github-token: '${{ github.token }}'}
-      - run: pip install -q playwright && playwright install --with-deps chromium >/dev/null
-      - env: {SHOTS_IN_LOG: '1'}
-        run: |
-          export MYFORGE_JAR="$PWD/forge-web.jar" MYFORGE_DATA="$RUNNER_TEMP/data" CODESPACE_NAME=zed
-          node play/server.mjs > front.log 2>&1 &
-          python play/playtest.py || X=1
-          for o in https://zed-8080.app.github.dev http://localhost:8080 https://evil.example; do for h in localhost:8080 zed-8080.app.github.dev; do echo "ORIGIN $o HOST $h: $(curl -s -m 3 -i -H "Host: $h" -H "Origin: $o" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' 'http://localhost:8080/ws?client=abc' | head -1)"; done; done
-          cat front.log; tail -5 "$RUNNER_TEMP/data/forge.log"; find "$RUNNER_TEMP/data" -maxdepth 3 | head -3; exit ${X:-0}
+        with: {name: forge-web, run-id: 53124557819, github-token: '${{ github.token }}', path: /tmp/jar}
+      - run: |
+          docker pull -q mcr.microsoft.com/devcontainers/universal:latest
+          chmod -R a+rwX "$PWD"
+          docker run --rm -v "$PWD":/workspaces/MyForge -v /tmp/jar:/jar mcr.microsoft.com/devcontainers/universal:latest bash -lc '
+            whoami; ls -ld /workspaces; java -version 2>&1 | head -1; node -v; free -g | sed -n 2p
+            git config --global --add safe.directory "*"
+            cd /workspaces/MyForge
+            (sleep 20; ls -ld ../myforge-data; cp -n /jar/forge-web.jar ../myforge-data/) &
+            timeout 15 bash play/start.sh; sleep 10
+            timeout 60 bash play/start.sh; curl -s -w " %{http_code}" localhost:8080/myforge/ready; echo; ls ../myforge-data ../myforge-data/saves
+          ' 2>&1 | tail -60
