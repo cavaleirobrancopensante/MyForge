@@ -1,0 +1,15 @@
+<style>
+#starting { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; gap: 14px; padding: 24px; text-align: center; background: #161b25; color: #e8ebf1; font: 16px/1.5 system-ui, sans-serif; }
+#starting[hidden], #myforge-saves[hidden] { display: none; }
+#starting h1 { margin: 0; font-size: 24px; } #starting p { margin: 0; color: #a9b1c0; max-width: 30em; }
+#starting div { height: 8px; border-radius: 4px; background: #2a3242; overflow: hidden; } #starting i { display: block; height: 100%; width: 0; background: #e8b93c; transition: width .6s; }
+#starting a { color: #8b94a5; font-size: 13px; }
+#myforge-saves { position: fixed; left: 12px; bottom: 12px; z-index: 40; font: 14px/1.4 system-ui, sans-serif; color: #e8ebf1; }
+#myforge-saves summary { list-style: none; cursor: pointer; padding: 9px 14px; border: 1px solid #3a4356; border-radius: 9px; background: #222937; width: max-content; }
+#myforge-saves div { display: grid; gap: 8px; width: 240px; margin-bottom: 8px; padding: 14px; border: 1px solid #3a4356; border-radius: 12px; background: #1b2130; }
+#myforge-saves[open] { display: flex; flex-direction: column-reverse; } #myforge-saves p { margin: 0; color: #a9b1c0; font-size: 13px; }
+#myforge-saves label { cursor: pointer; text-align: center; padding: 8px; border: 1px solid #3a4356; border-radius: 8px; } #myforge-saves input { display: none; }
+body:has(#match:not([hidden])) #myforge-saves, body:has(#editor:not([hidden])) #myforge-saves { display: none; }
+</style>
+<div id="starting"><h1>Starting MyForge</h1><div><i></i></div><p></p><a href="https://cheerpj.com" target="_blank" rel="noopener">Built with CheerpJ</a></div>
+<details id="myforge-saves" hidden><summary>My saves</summary><div><p>Your game is saved in this browser. Keep a copy, or move it to another device.</p><button class="copy">Download a copy</button><label>Use a copy<input type="file" accept=".zip"></label></div></details>

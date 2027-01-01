@@ -19,14 +19,18 @@ import forge.web.protocol.ToBrowser.JoinToken;
 import forge.web.protocol.ToBrowser.PictureReady;
 import forge.web.protocol.MessageJson;
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.*;
+import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.*;
+import io.netty.handler.codec.http.DefaultFullHttpRequest;
+import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.cookie.Cookie;
 import io.netty.handler.codec.http.cookie.CookieHeaderNames;
 import io.netty.handler.codec.http.cookie.DefaultCookie;
@@ -54,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.zip.CRC32;
 
 /** The HTTP and WebSocket server on the web port. It serves the page, card images, sounds, the browsers' sockets and the netplay tunnel for desktop and mobile Forge. It listens on every interface so that a player on another machine can open a link. The join token in the link keeps everyone else out. */
@@ -73,6 +78,7 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     /** The same port as Forge's own netplay. Hosting from the desktop client at the same time therefore needs {@code -Dforge.web.port}. */
     private static final int DEFAULT_PORT = 36743;
     private static final int PING_SECONDS = 30;
+    private static final int ANSWER_MILLIS = 30_000;
     private static final Map<String, String> CONTENT_TYPES = Map.of(
             ".html", "text/html; charset=utf-8",
             ".js", "text/javascript; charset=utf-8",
@@ -81,9 +87,12 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
             ".png", "image/png",
             ".jpg", "image/jpeg",
             ".webmanifest", "application/manifest+json");
-    private final EventLoopGroup group = new NioEventLoopGroup(2, new DefaultThreadFactory("WebServer", true));
+    /** Null, like the channel, for a server with no port. */
+    private final EventLoopGroup group;
     private final Endpoint endpoint;
     private volatile String token;
+    /** Told of each message that goes to every page. A server with no port has no sockets to send it on. */
+    volatile Consumer<Record> onEveryBrowser = message -> { };
     private final Channel channel;
     private final PageBundle bundle = new PageBundle();
     /** Every open page. A closed socket leaves the group by itself. */
@@ -107,6 +116,7 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     WebServer(final Endpoint endpoint, final String token, final int port) throws InterruptedException {
         this.endpoint = endpoint;
         this.token = token;
+        group = new NioEventLoopGroup(2, new DefaultThreadFactory("WebServer", true));
         final ServerBootstrap b = new ServerBootstrap()
                 .group(group)
                 .channel(NioServerSocketChannel.class)
@@ -120,7 +130,42 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
         channel = b.bind(port).sync().channel();
     }
 
+    /** A server with no port, for a page that holds Forge itself and asks for its files with {@link #answer}. */
+    WebServer(final Endpoint endpoint) {
+        this.endpoint = endpoint;
+        token = "";
+        group = null;
+        channel = null;
+    }
+
+    /** One answer to a page that holds Forge itself. */
+    public record Reply(int status, String type, byte[] body) {
+    }
+
+    /** Answers a request for one of the page's files without a socket. It waits for a file that is made on another thread. */
+    Reply answer(final String uri) throws InterruptedException {
+        final EmbeddedChannel ch = new EmbeddedChannel(new StaticFiles());
+        ch.attr(LOCAL).set(true);
+        ch.attr(KEEP_ALIVE).set(true);
+        ch.writeInbound(new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, uri));
+        FullHttpResponse r = ch.readOutbound();
+        for (int waited = 0; r == null && waited < ANSWER_MILLIS; waited += 10) {
+            Thread.sleep(10);
+            ch.runPendingTasks();
+            r = ch.readOutbound();
+        }
+        if (r == null) {
+            return new Reply(HttpResponseStatus.GATEWAY_TIMEOUT.code(), "text/plain", new byte[0]);
+        }
+        final Reply out = new Reply(r.status().code(), r.headers().get(HttpHeaderNames.CONTENT_TYPE, "text/plain"), ByteBufUtil.getBytes(r.content()));
+        r.release();
+        return out;
+    }
+
     public int port() {
+        if (channel == null) {
+            return 0;
+        }
         return ((InetSocketAddress) channel.localAddress()).getPort();
     }
 
@@ -142,8 +187,10 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
 
     @Override
     public void close() {
-        channel.close().syncUninterruptibly();
-        group.shutdownGracefully();
+        if (channel != null) {
+            channel.close().syncUninterruptibly();
+            group.shutdownGracefully();
+        }
     }
 
     /** True when the socket's page came from this server, whichever address the browser reached it by. */
@@ -196,6 +243,7 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
 
     /** Sends one of the messages in {@link forge.web.protocol.ToBrowser} to every open page. */
     private void toEveryBrowser(final Record message) {
+        onEveryBrowser.accept(message);
         browsers.writeAndFlush(new TextWebSocketFrame(MessageJson.WRITER.toJson(MessageJson.encode(message))));
     }
 

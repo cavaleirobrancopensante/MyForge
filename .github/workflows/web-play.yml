@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -48,6 +48,41 @@ jobs:
           name: forge-web
           path: forge-web.jar
           retention-days: 3
+
+  link:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: forge-web
+      - name: Play the one-link version
+        run: |
+          python3 play/pages/build.py forge-web.jar site/MyForge
+          pip install -q playwright && playwright install --with-deps chromium > /dev/null
+          node play/pages/serve.mjs site > /dev/null 2>&1 < /dev/null &
+          curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8090/MyForge/
+          # The Java runtime ends the page now and then, so one more try is fair. Twice in a row is a fault of ours
+          python play/pages/playtest.py || python play/pages/playtest.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: link-screenshots
+          path: shot-*.jpg
+          if-no-files-found: ignore
+          retention-days: 3
+      # GitHub Pages serves this branch. Each build replaces it, so the old ones do not pile up in the repository
+      - name: Publish the one-link version
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd site/MyForge
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "MyForge, from commit $GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" gh-pages
 
   publish:
     needs: build

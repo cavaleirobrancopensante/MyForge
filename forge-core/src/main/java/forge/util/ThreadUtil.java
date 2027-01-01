@@ -52,12 +52,14 @@ public class ThreadUtil {
         return Thread.currentThread().getName().startsWith("Game");
     }
 
-    private static ExecutorService service = Executors.newWorkStealingPool();
+    // Its tasks wait for other sites more than they compute, so one slow answer must not hold up the rest where there is a single processor
+    private static final int SERVICE_THREADS = Math.max(4, Runtime.getRuntime().availableProcessors());
+    private static ExecutorService service = Executors.newWorkStealingPool(SERVICE_THREADS);
     public static ExecutorService getServicePool() {
         return service;
     }
     public static void refreshServicePool() {
-        service = Executors.newWorkStealingPool();
+        service = Executors.newWorkStealingPool(SERVICE_THREADS);
     }
     public static <T> T limit(Callable<T> task, long millis){
         Future<T> future = null;

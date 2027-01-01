@@ -5,15 +5,17 @@ Forge is made by the Card-Forge community and licensed under the GPL-3.0 (see [L
 
 ## Play in your browser
 
-**[Play MyForge](https://codespaces.new/cavaleirobrancopensante/MyForge?quickstart=1)**
+**[Play MyForge](https://cavaleirobrancopensante.github.io/MyForge/)**
 
-Sign in to GitHub, then press the green button. The game opens in a new tab. Use the same link each time to come back to your saves.
+Open the link and play. There is nothing to install and no account to make.
 
-- Keep the Codespace tab open while you play. Progress is saved as you go, but a match in progress is lost if the Codespace stops.
-- All your devices count as the same player, so you can start a match on a PC and go on with it on a phone.
-- The **Tavern**, under Play with AI, offers draft and sealed events to enter for gold.
-- **My saves**, in the game's menu, downloads a copy of your decks and progress, or restores one.
-- It runs on your own GitHub account's free Codespaces hours. Stop it at [github.com/codespaces](https://github.com/codespaces) when you finish, to save hours.
+- The first start downloads about 100 MB and takes a minute or two. After that it takes about half a minute.
+- It needs a computer, or a phone with plenty of memory: the game uses more than 1 GB.
+- Now and then the browser may say that the page crashed. Reload it: your saves are kept.
+- Your decks and progress are saved in that browser. **My saves** downloads a copy, which you can also use to move them to another device. A match in progress is not saved.
+- It has everything except Adventure mode and playing with friends. The **Tavern**, under Play with AI, offers draft and sealed events to enter for gold.
+
+The whole game runs inside the page. [CheerpJ](https://cheerpj.com) runs its Java there.
 
 ## Play on Android
 

@@ -19,6 +19,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -37,7 +39,7 @@ public final class MessageJson {
     private static final Gson GSON = new Gson();
     /** Writes every message to the browser. Nulls are kept, because a property sent as null has gone back to its default. */
     public static final Gson WRITER = new GsonBuilder().serializeNulls().create();
-    private static final Map<Class<?>, RecordComponent[]> COMPONENTS = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, List<Part>> PARTS = new ConcurrentHashMap<>();
 
     private MessageJson() {
     }
@@ -117,14 +119,14 @@ public final class MessageJson {
     }
 
     private static void fill(final JsonObject out, final Record record) {
-        for (final RecordComponent c : components(record.getClass())) {
+        for (final Part c : parts(record.getClass())) {
             final Object value = read(c, record);
             if (value == null) {
-                assert mayBeNull(c)
-                        : record.getClass().getSimpleName() + "." + c.getName() + " is null but not @Nullable";
+                assert Stream.of(record.getClass().getRecordComponents()).anyMatch(rc -> rc.getName().equals(c.name()) && mayBeNull(rc))
+                        : record.getClass().getSimpleName() + "." + c.name() + " is null but not @Nullable";
                 continue;
             }
-            out.add(nameOf(c), toJson(value));
+            out.add(c.jsonName(), toJson(value));
         }
     }
 
@@ -195,7 +197,7 @@ public final class MessageJson {
         if (!c.value().isEmpty()) {
             return c.value();
         }
-        return ((Enum<?>) read(components(command.getClass())[0], command)).name();
+        return ((Enum<?>) read(parts(command.getClass()).get(0), command)).name();
     }
 
     /** Every {@code t} a command record handles: its own, or each constant of its {@code t} component. */
@@ -211,10 +213,10 @@ public final class MessageJson {
     }
 
     private static List<String> constantsOf(final Class<?> type, final String component) {
-        for (final RecordComponent rc : components(type)) {
-            if (rc.getName().equals(component) && rc.getType().isEnum()) {
+        for (final Part part : parts(type)) {
+            if (part.name().equals(component) && part.type().isEnum()) {
                 final List<String> names = new ArrayList<>();
-                for (final Object constant : rc.getType().getEnumConstants()) {
+                for (final Object constant : part.type().getEnumConstants()) {
                     names.add(((Enum<?>) constant).name());
                 }
                 return names;
@@ -223,21 +225,44 @@ public final class MessageJson {
         throw new IllegalStateException(type.getSimpleName() + " names no " + component + " and has no enum " + component + " component");
     }
 
+    /** A record's components as Java lists them, for what the build writes. */
     static RecordComponent[] components(final Class<?> type) {
-        return COMPONENTS.computeIfAbsent(type, Class::getRecordComponents);
+        return type.getRecordComponents();
     }
 
     static String nameOf(final RecordComponent c) {
-        // SerializedName cannot target a record component, so Java copies it onto the component's field and accessor
-        final SerializedName n = c.getAccessor().getAnnotation(SerializedName.class);
-        return n == null ? c.getName() : n.value();
+        return jsonName(c.getAccessor());
     }
 
-    private static Object read(final RecordComponent c, final Record record) {
+    /**
+     * One component of a record, found by its field and its accessor. The Java runtime that runs Forge inside a browser page does
+     * not list a record's components, but a record's fields are its components, in the same order.
+     */
+    private record Part(String name, Class<?> type, Method accessor, String jsonName) {
+    }
+
+    private static List<Part> parts(final Class<?> type) {
+        return PARTS.computeIfAbsent(type, t -> Stream.of(t.getDeclaredFields()).filter(f -> !Modifier.isStatic(f.getModifiers())).map(f -> {
+            try {
+                final Method accessor = t.getDeclaredMethod(f.getName());
+                return new Part(f.getName(), f.getType(), accessor, jsonName(accessor));
+            } catch (final NoSuchMethodException e) {
+                throw new IllegalStateException(t.getSimpleName() + " is not a record", e);
+            }
+        }).toList());
+    }
+
+    private static String jsonName(final Method accessor) {
+        // SerializedName cannot target a record component, so Java copies it onto the component's field and accessor
+        final SerializedName n = accessor.getAnnotation(SerializedName.class);
+        return n == null ? accessor.getName() : n.value();
+    }
+
+    private static Object read(final Part part, final Record record) {
         try {
-            return c.getAccessor().invoke(record);
+            return part.accessor().invoke(record);
         } catch (final IllegalAccessException | InvocationTargetException e) {
-            throw new IllegalStateException("Cannot read " + c.getName(), e);
+            throw new IllegalStateException("Cannot read " + part.name(), e);
         }
     }
 
