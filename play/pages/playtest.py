@@ -50,12 +50,19 @@ def play_turns(page, turns):
                 if card.count():
                     card.click(timeout=1500)
                     page.wait_for_timeout(600)
-            page.keyboard.press('Space')
+            ok = page.locator('#prompt .ok:enabled, .first-answers .ok:enabled').first
+            no = page.locator('#prompt .cancel:enabled').first
+            if ok.count():
+                ok.click(timeout=1500)
+            elif no.count():
+                no.click(timeout=1500)  # a spell was started that cannot be paid for
+            else:
+                page.keyboard.press('Space')
         except Exception:
             pass
         page.wait_for_timeout(1500)
     shot(page, 'pages-later')
-    note('TURNS', len(seen), text_of(page)[:500])
+    note('TURNS', len(seen), text_of(page)[:200], '...', text_of(page)[-500:])
     pictures = page.evaluate("[...document.images].filter(i => i.src.includes('img?') && i.naturalWidth).length")
     note('PICTURES', pictures)
     assert len(seen) >= turns or page.locator('#game-over').is_visible(), 'The match does not go on'
