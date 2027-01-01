@@ -83,11 +83,24 @@ abstract class WebHubTest {
         send(host, TestBrowser.action(open));
         // A table left by an earlier test can still send messages until the new one opens. Commands are accepted only after that
         final JsonObject opening = host.awaitMatching("hello", h -> "opening".equals(h.get("screen").getAsString()), "the host's table never started opening");
-        final JsonObject opened = host.awaitMatching("hello", h -> host.got.indexOf(h) > host.got.indexOf(opening)
+        final JsonObject opened = host.awaitMatching("hello", h -> isAfter(host, h, opening)
                 && "setup".equals(h.get("screen").getAsString()), "the host's table never opened");
-        host.awaitMatching("lobby", l -> host.got.indexOf(l) > host.got.indexOf(opened) && l.has("table")
+        host.awaitMatching("lobby", l -> isAfter(host, l, opened) && l.has("table")
                 && l.getAsJsonObject("table").get("mySeat").getAsInt() >= 0, "the host never sat at its table");
         return host;
+    }
+
+    /** Whether the message arrived after the other. Two messages can hold the same, so they are told apart by identity and not by what they hold. */
+    private static boolean isAfter(final TestBrowser browser, final JsonObject message, final JsonObject other) {
+        boolean found = false;
+        for (final JsonObject m : browser.got) {
+            if (m == other) {
+                found = true;
+            } else if (m == message) {
+                return found;
+            }
+        }
+        return false;
     }
 
     static void onUi(final Runnable r) {
