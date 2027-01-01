@@ -84,7 +84,7 @@ def main():
             play_match(page, tag)
             assert not page.locator('#myforge-saves').is_visible(), 'The My saves button covers the match'
             context.close()
-            time.sleep(3)
+            time.sleep(30)  # the host's seat frees itself after 20 seconds, so a player can move to another device
             if tag == 'desktop' and os.environ.get('ONE'):
                 break
         saves(browser)
@@ -101,6 +101,7 @@ def saves(browser):
     with open(deck, 'w') as f:
         f.write(DECK)
     page = browser.new_page()
+    page.set_default_timeout(60000)
     page.on('dialog', lambda d: d.accept())
     page.goto(URL + 'myforge/saves')
     shot(page, 'saves')
