@@ -33,7 +33,7 @@ public class TavernTest {
     }
     static List<AdventureEventData> ev(String id) { return AdventureEventController.instance().getEvents(id, 1); }
     static String show(List<AdventureEventData> l) { StringBuilder b = new StringBuilder(); for (AdventureEventData e : l) b.append("[").append(e.slot).append(" ").append(e.format).append("/").append(e.getCardBlock()).append("/").append(e.eventStatus).append("] "); return b.toString(); }
-    static Actor find(Group g, String text) { for (Actor a : g.getChildren()) { if (a instanceof TextraButton t && t.getText() != null && t.getText().contains(text)) return a; if (a instanceof Group h) { Actor r = find(h, text); if (r != null) return r; } } return null; }
+    static Actor find(Group g, String text) { Actor last = null; for (Actor a : g.getChildren()) { if (a instanceof TextraButton t && t.getText() != null && t.getText().contains(text)) last = a; else if (a instanceof Group h) { Actor r = find(h, text); if (r != null) last = r; } } return last; }
     static void click(String text) throws Exception { ui(() -> { Actor a = find(((UIScene) Forge.getCurrentScene()).getUI().getStage().getRoot(), text); if (a == null) throw new Exception("no button " + text); 
         InputEvent d = new InputEvent(); d.setType(InputEvent.Type.touchDown); d.setButton(0); d.setPointer(0); a.fire(d); InputEvent u = new InputEvent(); u.setType(InputEvent.Type.touchUp); u.setButton(0); u.setPointer(0); a.fire(u); return 0; }); }
     static void enter(PointOfInterest p) throws Exception { ui(() -> { Forge.switchScene(InnScene.instance(null, p.getID(), WorldSave.getCurrentSave().getPointOfInterestChanges(p.getID()), 1)); return 0; }); }
@@ -68,8 +68,11 @@ public class TavernTest {
         must(Forge.getCurrentScene() instanceof EventScene, "the list opens the event");
         AdventureEventData second = ev(a.getID()).get(1);
         ui(() -> { second.eventStatus = AdventureEventController.EventStatus.Ready; Forge.switchScene(InnScene.instance(null, a.getID(), null, 1)); return 0; });
-        shot(tag + "-joined-inn"); click("Events"); shot(tag + "-joined-list"); click("Back"); Thread.sleep(500);
-        must(Forge.getCurrentScene() instanceof InnScene, "Back closes only the list");
+        shot(tag + "-joined-inn"); click("Events"); shot(tag + "-joined-list"); click("Back"); Thread.sleep(700);
+        must(Forge.getCurrentScene() instanceof InnScene && ((UIScene) Forge.getCurrentScene()).dialogs.isEmpty(), "the Back button closes only the list");
+        click("Events"); Thread.sleep(700); must(((UIScene) Forge.getCurrentScene()).dialogs.size == 1, "the list opens again");
+        ui(() -> { UIScene s = (UIScene) Forge.getCurrentScene(); s.keyPressed(com.badlogic.gdx.Input.Keys.ESCAPE); s.keyReleased(com.badlogic.gdx.Input.Keys.ESCAPE); return 0; }); Thread.sleep(700);
+        must(Forge.getCurrentScene() instanceof InnScene && ((UIScene) Forge.getCurrentScene()).dialogs.isEmpty(), "Esc closes only the list");
         ui(() -> { second.eventStatus = AdventureEventController.EventStatus.Available; AdventureEventController.instance().finalizeEvent(second); return 0; });
         enter(a); Thread.sleep(3000);
         System.out.println("TT after one is done " + show(ev(a.getID())));
