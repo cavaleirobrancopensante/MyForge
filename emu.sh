@@ -14,6 +14,7 @@ if [ $MODE = play ]; then
   adb shell am start -n $P/forge.app.Launcher; front; sleep 15; adb shell am force-stop $P
   adb shell "cd $O && unzip -qo /data/local/tmp/a.zip && printf %s $(curl -sfL $U/version.txt) > version.txt; rm /data/local/tmp/a.zip; ls"
 fi
+adb shell settings put global hide_error_dialogs 1; sleep 60; adb shell input keyevent HOME; sleep 10
 adb logcat -c
 adb shell am start -n $P/forge.app.Launcher
 source ./steps.sh
