@@ -16,7 +16,10 @@ jobs:
             whoami; ls -ld /workspaces; java -version 2>&1 | head -1; node -v; free -g | sed -n 2p
             git config --global --add safe.directory "*"
             cd /workspaces/MyForge
-            (sleep 20; ls -ld ../myforge-data; cp -n /jar/forge-web.jar ../myforge-data/) &
-            timeout 15 bash play/start.sh; sleep 10
-            timeout 60 bash play/start.sh; curl -s -w " %{http_code}" localhost:8080/myforge/ready; echo; ls ../myforge-data ../myforge-data/saves
-          ' 2>&1 | tail -60
+            mkdir -p ../myforge-data; cp /jar/forge-web.jar ../myforge-data/
+            time GIT_TRACE=1 GIT_CURL_VERBOSE=0 GIT_TERMINAL_PROMPT=0 timeout 50 git pull --ff-only < /dev/null; echo "pull $?"
+            timeout 150 bash play/start.sh > /tmp/o 2>&1 &
+            for i in $(seq 140); do curl -sf localhost:8080/myforge/ready && break; sleep 1; done; echo " after $i"
+            cat /tmp/o | tr "\r" "\n" | tail -25; ls -A ../myforge-data/saves; grep -v "not assigned" ../myforge-data/forge.log | tail -12
+            ps -eo rss,args | grep forge-web.jar | head -1 | cut -c1-40
+          ' 2>&1 | tail -90

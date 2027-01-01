@@ -12,7 +12,8 @@ running() { curl -s -o /dev/null --max-time 3 "http://localhost:$PORT/myforge/sa
 
 if ! running; then
   # A change of yours in the Codespace stops the update rather than being lost
-  git pull --ff-only --quiet || echo "Could not update the files, so the ones already here are used."
+  echo "Checking for updates..."
+  GIT_TERMINAL_PROMPT=0 timeout 60 git pull --ff-only --quiet < /dev/null || echo "Could not update the files, so the ones already here are used."
   repo="${GITHUB_REPOSITORY:-cavaleirobrancopensante/MyForge}"
   echo "Getting the newest build of the game..."
   url="https://github.com/$repo/releases/download/web-latest/forge-web.jar"
