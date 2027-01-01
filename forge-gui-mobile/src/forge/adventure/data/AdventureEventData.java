@@ -52,6 +52,7 @@ public class AdventureEventData implements Serializable {
     public AdventureEventRules eventRules = new AdventureEventRules();
     public AdventureEventReward[] rewards;
     public int eventOrigin;
+    public int slot; //Which of the inn's offers this is. Events saved before inns had several are all 0.
     public String sourceID;
     public long eventSeed;
     public AdventureEventController.EventStyle style;
@@ -75,6 +76,7 @@ public class AdventureEventData implements Serializable {
         eventRules = other.eventRules;
         rewards = other.rewards.clone();
         eventOrigin = other.eventOrigin;
+        slot = other.slot;
         sourceID = other.sourceID;
         eventSeed = other.eventSeed;
         style = other.style;
@@ -175,7 +177,7 @@ public class AdventureEventData implements Serializable {
         return draft;
     }
 
-    private static CardBlock pickCardBlockByFormat(AdventureEventController.EventFormat format) {
+    public static CardBlock pickCardBlockByFormat(AdventureEventController.EventFormat format) {
         return switch (format) {
             case Draft, Sealed -> pickWeightedCardBlock();
             case Jumpstart -> pickJumpstartCardBlock();
