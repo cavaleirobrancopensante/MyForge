@@ -4,6 +4,7 @@
 // Forge itself is unchanged, so updates from Card-Forge keep merging cleanly.
 import http from 'node:http';
 import net from 'node:net';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -84,6 +85,18 @@ function ownPage(req) {
   let origin;
   try { origin = new URL(req.headers.origin).host; } catch { return false; }
   return [req.headers.host, req.headers['x-forwarded-host'], PUBLIC_HOST, `localhost:${PORT}`].includes(origin);
+}
+
+const device = req => /(?:^|;\s*)myforge_device=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
+/** The device playing now, and the ones that may take over from it: those whose player just opened or came back to the page. */
+let playing = null;
+const mayTakeOver = new Set();
+
+/** Tells a page that another one is playing. It stops reconnecting until its player comes back to it (4000 in Forge's net.ts). */
+function standAside(req, client) {
+  const accept = createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+  client.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  client.end(Buffer.from([0x88, 0x02, 0x0f, 0xa0]));
 }
 
 function forgeHeaders(req) {
@@ -203,6 +216,11 @@ const server = http.createServer(async (req, res) => {
   }
   const isPage = where === '/' || (req.headers.accept || '').includes('text/html');
   const headers = forgeHeaders(req);
+  if (isPage) {
+    const id = device(req) || randomUUID();
+    mayTakeOver.add(id);
+    res.setHeader('set-cookie', `myforge_device=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000`);
+  }
   if (isPage) { delete headers['accept-encoding']; delete headers['if-none-match']; }
   const up = http.request({ host: '127.0.0.1', port: FORGE_PORT, method: req.method, path: req.url, headers }, r => {
     const out = { ...r.headers };
@@ -235,6 +253,16 @@ server.on('upgrade', (req, client, head) => {
   // Only our own page may open the game's socket. Desktop Forge's tunnel brings its own token, which Forge checks
   const game = req.url.split('?')[0] === '/ws';
   if (!game || !ownPage(req)) return client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+  const me = device(req) || 'unknown';
+  if (playing && playing.me !== me) {
+    // A page left open somewhere reconnects by itself after a restart. It must not take the game from the one in use
+    if (!mayTakeOver.delete(me)) { mayTakeOver.add(me); return standAside(req, client); }
+    mayTakeOver.add(playing.me);
+  } else {
+    mayTakeOver.delete(me);
+  }
+  const seat = { me };
+  playing = seat;
   const up = net.connect(FORGE_PORT, '127.0.0.1', () => {
     const headers = Object.entries(forgeHeaders(req)).map(([k, v]) => `${k}: ${v}`).join('\r\n');
     // The link is private to one person, so every device of theirs is the same player. A match begun on a PC goes on
@@ -246,7 +274,7 @@ server.on('upgrade', (req, client, head) => {
   });
   sockets++;
   let counted = true;
-  const end = () => { if (counted) { counted = false; sockets--; } up.destroy(); client.destroy(); };
+  const end = () => { if (counted) { counted = false; sockets--; if (playing === seat) playing = null; } up.destroy(); client.destroy(); };
   up.on('error', end).on('close', end);
   client.on('close', end);
 });

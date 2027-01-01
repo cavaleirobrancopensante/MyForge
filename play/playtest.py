@@ -90,9 +90,10 @@ def main():
         shot(phone, 'phone-match')
         print('phone MATCH', re.sub(r'\s+', ' ', phone.locator('body').inner_text())[:500])
 
+        # The phone's page is still open here, and must not take the game back by itself
         saves(browser)
-        phone.reload()
-        enter(phone, 'Tester')
+        phone.goto(URL)
+        phone.locator('[data-mode=play]').wait_for(timeout=30000)
         phone.wait_for_timeout(2000)
         shot(phone, 'phone-menu')
         browser.close()
@@ -128,7 +129,8 @@ def saves(browser):
     enter(page, 'Tester')
     page.locator('[data-mode=editor]').click()
     page.get_by_text('Saved by the play test').first.wait_for(timeout=60000)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(12000)
+    assert page.locator('#banner').is_hidden(), 'A page left open elsewhere took the game'
     shot(page, 'restored')
     print('SAVES OK')
 
