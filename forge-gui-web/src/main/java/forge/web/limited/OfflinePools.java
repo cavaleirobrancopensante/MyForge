@@ -26,6 +26,7 @@ import forge.model.FModel;
 import forge.player.GamePlayerUtil;
 import forge.util.Localizer;
 import forge.util.storage.IStorage;
+import forge.web.campaign.tavern.TavernBook;
 import forge.web.deck.CardCatalog;
 import forge.web.deck.DeckCatalog;
 import forge.web.protocol.FromBrowser.DraftStart;
@@ -133,7 +134,7 @@ public final class OfflinePools {
                 rows.add(new PoolRow(group.getName(), size > 0, size, size > 0 ? colours(human) : "",
                         changed > 0 ? DAY.format(Instant.ofEpochMilli(changed)) : null, opponents,
                         TournamentChoices.of(opponents.size() + 1, MatchShape.ONE_V_ONE), planned(kind, group),
-                        TournamentSession.run(tourneySave(kind, group))));
+                        TournamentSession.run(tourneySave(kind, group)), TavernBook.shared().holds(kind, group.getName())));
             }
         }
         return rows;

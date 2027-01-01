@@ -5,6 +5,7 @@ import forge.gamemodes.match.PreparedMatch;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.web.WebGuiBase;
 import forge.web.WebSession;
+import forge.web.WebSession.Event;
 import forge.web.WebSession.InCampaign;
 import forge.web.WebSession.Menu;
 import forge.web.WebSession.Playing;
@@ -313,7 +314,8 @@ public final class CampaignSession {
     private void open(final String mode, final String save) {
         final Stage from = session.stage();
         final Campaign campaign = modes.get(mode);
-        if (campaign == null || !(from instanceof Menu || from instanceof InCampaign)) {
+        // The tavern's events are played on the Limited pages, which have a way straight back to it
+        if (campaign == null || !(from instanceof Menu || from instanceof InCampaign || from instanceof Event)) {
             return;
         }
         if (from instanceof InCampaign c && !modes.get(c.mode()).mayLeave()) {

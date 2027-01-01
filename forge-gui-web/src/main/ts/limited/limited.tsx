@@ -53,7 +53,7 @@ export function Limited({ model, actions }: { model: Model; actions: Actions }) 
           </PageHeader>
         )}
       {pool
-        ? <SetupHead trail={trail} title={title} aside={<YourDeck pool={pool} actions={actions} />}
+        ? <SetupHead trail={trail} title={title} aside={<><YourDeck pool={pool} actions={actions} />{pool.tavern && <button class="to-tavern" onClick={() => actions.campaignOpen('tavern')}>{t('lblWebTavernBack')}</button>}</>}
             sub={pool.opponents.length === 1 ? t(draft ? 'lblWebLimitedDraftSubOne' : 'lblWebLimitedSealedSubOne')
               : t(draft ? 'lblWebLimitedDraftSub' : 'lblWebLimitedSealedSub', pool.opponents.length)} />
         : creating
@@ -194,7 +194,7 @@ function Opponents({ pool, draft, actions }: { pool: PoolRow; draft: boolean; ac
   const planned = pool.tourney;
   return (
     <div class="pool-page">
-      {planned && <PlannedTourney pool={pool} planned={planned} short={short} edit={() => setSettingUp(true)} actions={actions} />}
+      {planned && <PlannedTourney pool={pool} planned={planned} short={short} edit={pool.tavern ? undefined : () => setSettingUp(true)} actions={actions} />}
       <div class="opponents">
         <div class="opp-head">
           <span class="kicker">{t('lblWebSetupOpponents')}</span>

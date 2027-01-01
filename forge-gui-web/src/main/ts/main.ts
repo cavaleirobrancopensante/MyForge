@@ -4,6 +4,7 @@ import { connect } from './net';
 import { createModel, applyState, cardMenu, concedingEndsGame, isLocal, oldestRequest, players, stackPick } from './model';
 // The campaigns and their modes. A build without a mode removes its line
 import './campaign/register';
+import './tavern/register';
 import './planarconquest/register';
 import './rogue/register';
 import { campaigns } from './campaigns';
