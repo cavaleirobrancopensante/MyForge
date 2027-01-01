@@ -4,7 +4,7 @@ name: Android version
 # The app looks for its updates in the same release.
 on:
   push:
-    branches: [main]
+    branches: [main, tmp-android]
     paths: ['**/*.java', '**/pom.xml', 'forge-gui/res/**', 'forge-gui-android/**', '.github/scripts/android-assets.sh', '.github/workflows/android-play.yml']
   workflow_dispatch:
 
