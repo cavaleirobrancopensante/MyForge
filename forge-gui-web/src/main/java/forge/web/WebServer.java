@@ -87,7 +87,8 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
             ".png", "image/png",
             ".jpg", "image/jpeg",
             ".webmanifest", "application/manifest+json");
-    private final EventLoopGroup group = new NioEventLoopGroup(2, new DefaultThreadFactory("WebServer", true));
+    /** Null, like the channel, for a server with no port. */
+    private final EventLoopGroup group;
     private final Endpoint endpoint;
     private volatile String token;
     /** Told of each message that goes to every page. A server with no port has no sockets to send it on. */
@@ -115,6 +116,7 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     WebServer(final Endpoint endpoint, final String token, final int port) throws InterruptedException {
         this.endpoint = endpoint;
         this.token = token;
+        group = new NioEventLoopGroup(2, new DefaultThreadFactory("WebServer", true));
         final ServerBootstrap b = new ServerBootstrap()
                 .group(group)
                 .channel(NioServerSocketChannel.class)
@@ -132,6 +134,7 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     WebServer(final Endpoint endpoint) {
         this.endpoint = endpoint;
         token = "";
+        group = null;
         channel = null;
     }
 
@@ -186,8 +189,8 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     public void close() {
         if (channel != null) {
             channel.close().syncUninterruptibly();
+            group.shutdownGracefully();
         }
-        group.shutdownGracefully();
     }
 
     /** True when the socket's page came from this server, whichever address the browser reached it by. */
