@@ -171,7 +171,7 @@ function LogsRow() {
   const download = async () => {
     setBusy(true);
     try {
-      const reply = await fetch('/logs');
+      const reply = await fetch(new URL('logs', document.baseURI));
       if (!reply.ok) {
         setProblem(t(reply.status === 404 ? 'lblNoLogFilesFound' : 'lblWebOptionsLogsFailed'));
         return;

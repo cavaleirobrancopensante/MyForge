@@ -10,6 +10,9 @@ let pending: { format: string; path: string } | null = null;
 /** The key of the deck the player opened in the editor, or null for a deck that has no address. */
 let openedKey: string | null = null;
 
+/** Whether the page is a server's start page. One that holds Forge itself is somewhere on a site of files, which has nothing at a deck's address. */
+const ownsAddress = (): boolean => !('ForgeSocket' in window);
+
 /** Reads the address once at load. The join token leaves the address bar, because the cookie now carries it and a bookmark should not. */
 export function initRoute(): void {
   const { pathname } = location;
@@ -18,6 +21,7 @@ export function initRoute(): void {
     if (parts.length >= 2) pending = { format: parts[0], path: parts.slice(1).join('/') };
   }
   // The deck's address returns once its editor opens, so a deck that cannot be opened leaves the start page's address
+  if (!ownsAddress()) return;
   history.replaceState(history.state, '', '/');
 }
 
@@ -36,6 +40,7 @@ export function openedDeck(key: string | undefined): void {
 
 /** Shows the open deck's address. Only the host's own saved decks have one, and a copy has none until it is saved. */
 export function showRoute(editor: EditorState | null): void {
+  if (!ownsAddress()) return;
   let path = '/';
   if (editor && openedKey?.startsWith(MINE) && !editor.inBrowser && !editor.copyOf) {
     const folders = openedKey.slice(MINE.length, openedKey.lastIndexOf('/')).split('/').filter(Boolean);
@@ -46,5 +51,6 @@ export function showRoute(editor: EditorState | null): void {
 
 /** The host reset the join token. Asking for the page with the new token renews this browser's cookie. */
 export function renewToken(token: string): void {
+  if (!ownsAddress()) return;
   void fetch(`/?token=${encodeURIComponent(token)}`, { credentials: 'same-origin', cache: 'no-store' });
 }

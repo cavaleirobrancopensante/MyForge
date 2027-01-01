@@ -9,13 +9,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17', cache: maven }
       - run: |
-          mvn -B -q -Pweb -pl forge-gui-web -am package -DskipTests -Dcheckstyle.skip -Dlaunch4j.skip=true
-          mkdir -p site /tmp/d/res/cardsfolder
-          cp forge-gui-web/target/*-jar-with-dependencies.jar site/forge-web.jar; cp play/pages/probe.html site/
-          (cd forge-gui/res/cardsfolder && zip -qr -1 /tmp/d/res/cardsfolder/cardsfolder.zip .)
-          tar -C forge-gui/res --exclude=cardsfolder --exclude=adventure --exclude=music --exclude=quest/precons --exclude='*.xcf' -cf - . | tar -C /tmp/d/res -xf -
-          find /tmp/d/res/languages -name '*.properties' ! -name 'en-US*' -delete; find /tmp/d/res/languages -name 'cardnames*' -delete
-          cp LICENSE /tmp/d/LICENSE.txt
-          (cd /tmp/d && zip -qr "$OLDPWD/site/data.zip" .); ls -l site; find /tmp/d -type f | wc -l
+          mvn -B -q -Pweb -pl forge-gui-web -am package -DskipTests -Dlaunch4j.skip=true
+          python3 play/pages/build.py forge-gui-web/target/*-jar-with-dependencies.jar site/MyForge
           pip install -q playwright && playwright install --with-deps chromium > /dev/null
-          node play/pages/serve.mjs site & sleep 2; python play/pages/probe.py
+          node play/pages/serve.mjs site & sleep 2; SHOTS_IN_LOG=1 python play/pages/playtest.py
