@@ -14,6 +14,7 @@ import forge.adventure.stage.GameHUD;
 import forge.adventure.util.AdventureEventController;
 import forge.adventure.util.Controls;
 import forge.adventure.util.Current;
+import forge.adventure.util.KeyBinding;
 import forge.model.CardBlock;
 
 import java.util.ArrayDeque;
@@ -238,10 +239,28 @@ public class InnScene extends UIScene {
         showDialog(list);
     }
 
+    /** Leaving the list returns to the inn, not to the town. */
+    private boolean closeList() {
+        if (dialogs.isEmpty())
+            return false;
+        removeDialog();
+        return true;
+    }
+
+    @Override
+    public boolean keyReleased(int keycode) {
+        return KeyBinding.Back.isPressed(keycode) && closeList() || super.keyReleased(keycode);
+    }
+
+    @Override
+    public boolean back() {
+        return closeList() || super.back();
+    }
+
     private static String describe(AdventureEventData data) {
-        //A Jumpstart block is named after its set and then Jumpstart, which the format already says
+        //A Jumpstart block is named "Jumpstart 2025", or after its set and then Jumpstart. Either way the word is said once
         String set = data.getCardBlock() == null ? data.cardBlockName : data.getCardBlock().getName();
-        String name = data.format + (set.equals(data.format.toString()) ? "" : ": " + set.replaceFirst(" Jumpstart$", ""));
+        String name = set.startsWith(data.format.toString()) ? set : data.format + ": " + set.replaceFirst(" Jumpstart$", "");
         if (data.eventStatus != AdventureEventController.EventStatus.Available)
             return name + "\n" + statusText(data).trim();
         float townPriceModifier = changes == null ? 1f : changes.getTownPriceModifier();

@@ -176,13 +176,15 @@ public class AdventureEventController implements Serializable {
 
     /**
      * Rolls a few times for a candidate that passes the first wish, then for one that passes the next, and so on.
-     * Every wish gets its own rolls, so a wish that cannot be met here, such as a second set in a realm of one set, costs little.
+     * A wish that cannot be met here, such as a second set in a realm of one set, costs little. The last wish gets many rolls, because
+     * it may be down to one unlikely format.
      * Returns null if no roll met even the last wish.
      */
     @SafeVarargs
     static <T> T pickVaried(Supplier<T> roll, Predicate<T>... wishes) {
-        for (Predicate<T> wish : wishes) {
-            for (int i = 0; i < 6; i++) {
+        for (int w = 0; w < wishes.length; w++) {
+            Predicate<T> wish = wishes[w];
+            for (int i = 0; i < (w == wishes.length - 1 ? 60 : 6); i++) {
                 T candidate = roll.get();
                 if (candidate != null && wish.test(candidate))
                     return candidate;
