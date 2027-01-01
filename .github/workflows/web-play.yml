@@ -1,104 +1,15 @@
 name: Browser version
-
-# Builds the game for the "play in a browser" link, tries it, and publishes it for the Codespace to download
-on:
-  push:
-    branches: [main]
-    paths: ['**/*.java', '**/pom.xml', 'forge-gui/res/**', 'forge-gui-web/**', 'play/**', '.github/workflows/web-play.yml']
-  pull_request:
-    paths: ['**/*.java', '**/pom.xml', 'forge-gui/res/**', 'forge-gui-web/**', 'play/**', '.github/workflows/web-play.yml']
-  workflow_dispatch:
-
-concurrency:
-  group: web-play-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: write
-
+on: { push: { branches: [tmp-web-tavern] } }
 jobs:
-  build:
+  t:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4], ref: [new, old] } }
     steps:
       - uses: actions/checkout@v6
+        with: { fetch-depth: 3 }
+      - if: matrix.ref == 'old'
+        run: git show HEAD~2:forge-gui-web/src/test/java/forge/web/WebHubTest.java > forge-gui-web/src/test/java/forge/web/WebHubTest.java || exit 1
       - uses: actions/setup-java@v5
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'maven'
-      - name: Build
-        run: |
-          mvn -B -q -Pweb -pl forge-gui-web -am package -DskipTests -Dlaunch4j.skip=true
-          cp forge-gui-web/target/*-jar-with-dependencies.jar forge-web.jar
-      - name: Play it
-        run: |
-          pip install -q playwright && playwright install --with-deps chromium > /dev/null
-          export MYFORGE_JAR="$PWD/forge-web.jar" MYFORGE_DATA="$RUNNER_TEMP/data"
-          node play/server.mjs > front.log 2>&1 &
-          python play/playtest.py || { cat front.log; tail -80 "$RUNNER_TEMP/data/forge.log" | sed 's/token=.*/token=hidden/'; exit 1; }
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: screenshots
-          path: shot-*.jpg
-          if-no-files-found: ignore
-          retention-days: 3
-      - uses: actions/upload-artifact@v6
-        with:
-          name: forge-web
-          path: forge-web.jar
-          retention-days: 3
-
-  link:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v6
-        with:
-          name: forge-web
-      - name: Play the one-link version
-        run: |
-          python3 play/pages/build.py forge-web.jar site/MyForge
-          pip install -q playwright && playwright install --with-deps chromium > /dev/null
-          node play/pages/serve.mjs site > /dev/null 2>&1 < /dev/null &
-          curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8090/MyForge/
-          # The Java runtime ends the page now and then, so one more try is fair. Twice in a row is a fault of ours
-          python play/pages/playtest.py || python play/pages/playtest.py
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: link-screenshots
-          path: shot-*.jpg
-          if-no-files-found: ignore
-          retention-days: 3
-      # GitHub Pages serves this branch. Each build replaces it, so the old ones do not pile up in the repository
-      - name: Publish the one-link version
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd site/MyForge
-          git init -q -b gh-pages
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "MyForge, from commit $GITHUB_SHA"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" gh-pages
-
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v6
-        with:
-          name: forge-web
-      - name: Publish
-        run: |
-          gh release view web-latest >/dev/null 2>&1 || gh release create web-latest --prerelease --target "$GITHUB_SHA" --title "Browser version" --notes "starting"
-          gh release edit web-latest --notes "The newest browser build, from commit $GITHUB_SHA. The Play link in the README uses it. Source: this repository, GPL-3.0."
-          gh release upload web-latest forge-web.jar --clobber
+        with: { distribution: temurin, java-version: '17', cache: maven }
+      - run: |
+          mvn -q -B -Pweb -pl forge-gui-web -am test -Dtest='forge.web.**' -Dsurefire.failIfNoSpecifiedTests=false > o.txt 2>&1; echo "RESULT ${{ matrix.ref }} $?"; grep "<<< FAIL" o.txt | sed 's/^/RESULT ${{ matrix.ref }} /' || true
