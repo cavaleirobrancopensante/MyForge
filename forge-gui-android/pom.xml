@@ -856,6 +856,8 @@
                                 </goals>
                                 <configuration>
                                     <versionCodeUpdateFromVersion>false</versionCodeUpdateFromVersion>
+                                    <!-- This goal sets the name again, to the project's plain version if it is given none -->
+                                    <manifestVersionName>${snapshot-version}${app.version.suffix}</manifestVersionName>
                                     <manifestApplicationLabel>${app.label}</manifestApplicationLabel>
                                     <manifestProviderAuthorities>
                                         <io.sentry.android.core.SentryInitProvider>${app.id.dev}.SentryInitProvider</io.sentry.android.core.SentryInitProvider>
