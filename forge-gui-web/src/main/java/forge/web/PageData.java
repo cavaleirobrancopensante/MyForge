@@ -1,6 +1,6 @@
 package forge.web;
 
-import org.apache.commons.io.FileUtils;
+import forge.util.FileUtil;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -32,15 +32,15 @@ final class PageData {
     /** Unpacks the game's data when this build's is not there yet. */
     static void prepare(final File zip, final File home, final String version, final IntConsumer progress) throws IOException {
         final File mark = new File(home, MARK);
-        if (mark.isFile() && version.equals(FileUtils.readFileToString(mark, StandardCharsets.UTF_8))) {
+        if (mark.isFile() && version.equals(Files.readString(mark.toPath(), StandardCharsets.UTF_8))) {
             return;
         }
-        FileUtils.deleteQuietly(mark);
+        mark.delete();
         home.mkdirs();
         try (InputStream in = new FileInputStream(zip)) {
             unpack(in, home, progress);
         }
-        FileUtils.writeStringToFile(mark, version, StandardCharsets.UTF_8);
+        Files.writeString(mark.toPath(), version, StandardCharsets.UTF_8);
     }
 
     private static void unpack(final InputStream from, final File to, final IntConsumer progress) throws IOException {
@@ -83,20 +83,20 @@ final class PageData {
     /** Puts a copy of the saves in place of the ones here. Returns false, with nothing changed, when it is not such a copy. */
     static boolean restore(final byte[] copy, final File user) throws IOException {
         final File next = new File(user.getPath() + ".new");
-        FileUtils.deleteDirectory(next);
+        FileUtil.deleteDirectory(next);
         next.mkdirs();
         try {
             unpack(new ByteArrayInputStream(copy), next, n -> { });
         } catch (final IOException | IllegalArgumentException e) {
-            FileUtils.deleteDirectory(next);
+            FileUtil.deleteDirectory(next);
             return false;
         }
         if (!new File(next, SAVES_MARK).delete()) {
-            FileUtils.deleteDirectory(next);
+            FileUtil.deleteDirectory(next);
             return false;
         }
         final File old = new File(user.getPath() + ".old");
-        FileUtils.deleteDirectory(old);
+        FileUtil.deleteDirectory(old);
         if (user.exists() && !user.renameTo(old)) {
             throw new IOException("The saves could not be moved aside");
         }
