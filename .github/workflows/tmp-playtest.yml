@@ -1,0 +1,18 @@
+name: tmp playtest
+on: {push: {branches: [play-in-browser]}}
+permissions: {contents: read, actions: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/download-artifact@v6
+        with: {name: forge-web, run-id: 53124557819, github-token: '${{ github.token }}'}
+      - run: pip install -q playwright && playwright install --with-deps chromium >/dev/null
+      - env: {SHOTS_IN_LOG: '1'}
+        run: |
+          MYFORGE_JAR="$PWD/forge-web.jar" MYFORGE_DATA="$RUNNER_TEMP/data" node play/server.mjs &
+          python play/playtest.py || X=1
+          tail -40 "$RUNNER_TEMP/data/forge.log"; find "$RUNNER_TEMP/data" -maxdepth 3 | head -40; exit ${X:-0}
