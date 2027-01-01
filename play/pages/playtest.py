@@ -40,12 +40,15 @@ def start(page):
 def play_turns(page, turns):
     """Plays a land when there is one, discards when asked to, and otherwise passes, and checks that the match goes on."""
     seen = set()
+    tried = 0
     end = time.time() + 420
     while len(seen) < turns and time.time() < end and not page.locator('#game-over').is_visible():
         now = text_of(page)
         seen |= set(re.findall(r'Turn \d+', now))
         try:
-            if 'discard' in now[-600:].lower() or len(seen) % 2 == 0:
+            # One card a turn, because a spell that cannot be paid for would be picked up and put back for ever
+            if 'to discard' in now or len(seen) != tried:
+                tried = len(seen)
                 card = page.locator('#hand .card').first
                 if card.count():
                     card.click(timeout=1500)

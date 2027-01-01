@@ -11,6 +11,7 @@ Open the link and play. There is nothing to install and no account to make.
 
 - The first start downloads about 100 MB and takes a minute or two. After that it takes about half a minute.
 - It needs a computer, or a phone with plenty of memory: the game uses more than 1 GB.
+- Now and then the browser may say that the page crashed. Reload it: your saves are kept.
 - Your decks and progress are saved in that browser. **My saves** downloads a copy, which you can also use to move them to another device. A match in progress is not saved.
 - It has everything except Adventure mode and playing with friends. The **Tavern**, under Play with AI, offers draft and sealed events to enter for gold.
 
