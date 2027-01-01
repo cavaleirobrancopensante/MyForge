@@ -138,6 +138,11 @@ public class AdventureEventController implements Serializable {
         return next != null && next >= LocalDate.now().toEpochDay();
     }
 
+    /** For a slot with nothing new to offer. Otherwise it would fill as soon as another event is finished, which would then return the same day. */
+    public void leaveEmptyToday(String pointID, int slot) {
+        nextEventDate.put(cooldownKey(pointID, slot), LocalDate.now().toEpochDay());
+    }
+
     /** Builds an event for one of the inn's slots, unlike the ones it already holds, or null if there is nothing new to offer. */
     public AdventureEventData createEvent(String pointID, int slot, List<AdventureEventData> others) {
         return createEvent(getEventSeed(pointID, LocalDate.now().toEpochDay(), slot), others);
